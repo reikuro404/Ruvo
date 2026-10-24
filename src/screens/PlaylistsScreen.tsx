@@ -14,6 +14,7 @@ export default function PlaylistsScreen() {
   const byId = useLibrary((s) => s.byId);
   const favCount = useLibrary((s) => s.favorites.length);
   const recentCount = useLibrary((s) => s.recent.length);
+  const songsCount = useLibrary((s) => s.songs.length);
   useLibrary((s) => s.playCounts);
   const create = () => prompt('New playlist', '', (name) => useLibrary.getState().createPlaylist(name), 'Create');
 
@@ -36,6 +37,7 @@ export default function PlaylistsScreen() {
             <Smart icon="heart" color="#F43F5E" title="Favourites" count={favCount} onPress={() => navigate('Collection', { kind: 'favorites', key: 'fav', title: 'Favourites' })} />
             <Smart icon="time" color={t.accent2} title="Recent" count={recentCount} onPress={() => navigate('Collection', { kind: 'recent', key: 'recent', title: 'Recently played' })} />
             <Smart icon="flame" color="#F59E0B" title="Most played" count={mostPlayed(100).length} onPress={() => navigate('Collection', { kind: 'mostPlayed', key: 'top', title: 'Most played' })} />
+            <Smart icon="sparkles" color="#10B981" title="New" count={Math.min(songsCount, 50)} onPress={() => navigate('Collection', { kind: 'recentlyAdded', key: 'added', title: 'Recently added' })} />
           </View>
         }
         ListEmptyComponent={<Empty icon="list-outline" title="No playlists yet" body="Create one, then long-press any song to add it." action={<GradientButton label="New playlist" icon="add" onPress={create} small />} />}

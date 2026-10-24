@@ -38,6 +38,7 @@ type LibState = UserData &
     setScanning: (v: boolean) => void;
     addTrack: (t: Track, meta?: DownloadMeta) => void;
     removeTrack: (id: string) => void;
+    removeTracks: (ids: string[]) => void;
     toggleFavorite: (id: string) => void;
     updateTrackInfo: (id: string, title: string, artist: string) => void;
     markPlayed: (id: string) => void;
@@ -140,9 +141,21 @@ export const useLibrary = create<LibState>((set, get) => ({
   },
 
   removeTrack: (id) => {
-    const tracks = get().tracks.filter((x) => x.id !== id);
-    const { [id]: _d, ...downloads } = get().downloads;
-    set({ tracks, downloads, ...derive(tracks) });
+    get().removeTracks([id]);
+  },
+
+  removeTracks: (ids) => {
+    const setIds = new Set(ids);
+    const tracks = get().tracks.filter((x) => !setIds.has(x.id));
+    const downloads = { ...get().downloads };
+    for (const id of ids) delete downloads[id];
+    const favorites = get().favorites.filter((id) => !setIds.has(id));
+    const recent = get().recent.filter((r) => !setIds.has(r.id));
+    const playlists = get().playlists.map((p) => ({
+      ...p,
+      trackIds: p.trackIds.filter((id) => !setIds.has(id)),
+    }));
+    set({ tracks, downloads, favorites, recent, playlists, ...derive(tracks) });
     writeJSON('library.json', { tracks, lastScan: get().lastScan }, 50);
     saveUser(get());
   },

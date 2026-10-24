@@ -1,4 +1,5 @@
 import React from 'react';
+// @ts-ignore
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import JsSlider from '../src/components/JsSlider';
 
@@ -24,7 +25,7 @@ function setup(extra: Record<string, unknown> = {}) {
       })
     );
   });
-  const bar = () => r.root.find((n) => n.props.testID === 'bar' && typeof n.props.onResponderGrant === 'function');
+  const bar = () => r.root.find((n: any) => n.props.testID === 'bar' && typeof n.props.onResponderGrant === 'function');
   act(() => bar().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 220, height: 44 } } }));
   const ev = (locationX: number, pageX: number) => ({ nativeEvent: { locationX, pageX } });
   return { r, bar, ev, onValueChange, onSlidingStart, onSlidingComplete };
@@ -72,7 +73,7 @@ test('dragging past either end clamps', () => {
 test('progress updates while dragging do not move the thumb back', () => {
   const { r, bar, ev } = setup();
   const thumbLeft = () => {
-    const nodes = r.root.findAll((n) => n.type === 'View' && n.props.style && n.props.style.borderRadius !== undefined && n.props.style.left !== undefined && n.props.style.width === n.props.style.height);
+    const nodes = r.root.findAll((n: any) => n.type === 'View' && n.props.style && n.props.style.borderRadius !== undefined && n.props.style.left !== undefined && n.props.style.width === n.props.style.height);
     return nodes[nodes.length - 1].props.style.left;
   };
   act(() => bar().props.onResponderGrant(ev(160, 1160))); // 150 s

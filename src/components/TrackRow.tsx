@@ -10,12 +10,44 @@ import { openTrackMenu } from './TrackMenu';
 
 export const ROW_HEIGHT = 64;
 
-function TrackRow({ track, onPress, right, index }: { track: Track; onPress: () => void; right?: React.ReactNode; index?: number }) {
+function TrackRow({
+  track,
+  onPress,
+  onLongPress,
+  right,
+  index,
+  selectable,
+  selected,
+}: {
+  track: Track;
+  onPress: () => void;
+  onLongPress?: () => void;
+  right?: React.ReactNode;
+  index?: number;
+  selectable?: boolean;
+  selected?: boolean;
+}) {
   const t = useTheme();
   const active = useActiveTrack() as any;
   const isCurrent = active?.trackId === track.id;
+  const handleLongPress = onLongPress ?? (() => openTrackMenu(track));
+
   return (
-    <Pressable onPress={onPress} onLongPress={() => openTrackMenu(track)} android_ripple={{ color: '#ffffff14' }} style={[styles.row, { height: ROW_HEIGHT }]}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={handleLongPress}
+      android_ripple={{ color: '#ffffff14' }}
+      style={[styles.row, { height: ROW_HEIGHT }, selected ? { backgroundColor: t.accent + '22' } : null]}
+    >
+      {selectable && (
+        <View style={{ marginRight: 10 }}>
+          <Ionicons
+            name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+            size={22}
+            color={selected ? t.accent2 : t.faint}
+          />
+        </View>
+      )}
       <Artwork track={track} size={46} radius={8} />
       <View style={styles.mid}>
         <Text numberOfLines={1} style={[styles.title, { color: isCurrent ? t.accent2 : t.text }]}>
@@ -26,11 +58,12 @@ function TrackRow({ track, onPress, right, index }: { track: Track; onPress: () 
           {track.duration ? ` · ${formatTime(track.duration)}` : ''}
         </Text>
       </View>
-      {right ?? (
-        <Pressable hitSlop={10} onPress={() => openTrackMenu(track)} style={styles.more}>
-          <Ionicons name="ellipsis-vertical" size={18} color={t.sub} />
-        </Pressable>
-      )}
+      {!selectable &&
+        (right ?? (
+          <Pressable hitSlop={10} onPress={() => openTrackMenu(track)} style={styles.more}>
+            <Ionicons name="ellipsis-vertical" size={18} color={t.sub} />
+          </Pressable>
+        ))}
     </Pressable>
   );
 }

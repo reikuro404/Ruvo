@@ -40,10 +40,14 @@ export default function CollectionScreen() {
         return ids(s.recent.map((r) => r.id));
       case 'mostPlayed':
         return mostPlayed(100);
+      case 'recentlyAdded':
+        return s.songs.slice().sort((a, b) => b.dateAdded - a.dateAdded);
+      case 'allSongs':
+        return s.songs;
       default:
         return [];
     }
-  }, [kind, key, s.byId, s.albums, s.artists, s.folders, playlist, s.favorites, s.recent, s.playCounts]);
+  }, [kind, key, s.byId, s.albums, s.artists, s.folders, playlist, s.favorites, s.recent, s.songs, s.playCounts]);
 
   const name = playlist?.name ?? title;
   const label = name;
@@ -138,7 +142,18 @@ export default function CollectionScreen() {
 
 function kindLabel(k: string) {
   return (
-    { album: 'Album', artist: 'Artist', folder: 'Folder', playlist: 'Playlist', favorites: 'Favourites', recent: 'Recently played', mostPlayed: 'Most played', downloads: 'Downloads' } as Record<string, string>
+    {
+      album: 'Album',
+      artist: 'Artist',
+      folder: 'Folder',
+      playlist: 'Playlist',
+      favorites: 'Favourites',
+      recent: 'Recently played',
+      mostPlayed: 'Most played',
+      recentlyAdded: 'Recently added',
+      allSongs: 'All songs',
+      downloads: 'Downloads',
+    } as Record<string, string>
   )[k] ?? '';
 }
 

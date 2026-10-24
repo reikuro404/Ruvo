@@ -23,37 +23,12 @@ function timeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 let updating: Promise<void> | null = null;
 
-/** Update yt-dlp if the last successful update is older than a day (or `force`). Never throws. */
-export function updateYtdlp(force = false): Promise<void> {
-  if (!ytdlpAvailable()) return Promise.resolve();
-  if (updating) return updating;
-  updating = (async () => {
-    try {
-      const last = Number((await AsyncStorage.getItem(KEY)) ?? 0);
-      if (!force && Date.now() - last < DAY) return;
-      const r = await timeout(RuvoNative!.ytdlpUpdate(), 120000, 'yt-dlp update');
-      console.log('[ruvo] yt-dlp update', r.status, r.version);
-      await AsyncStorage.setItem(KEY, String(Date.now()));
-    } catch (e: any) {
-      console.log('[ruvo] yt-dlp update failed', String(e?.message ?? e));
-    } finally {
-      updating = null;
-    }
-  })();
-  return updating;
+/** Update yt-dlp stub (bundled Python removed for lightweight builds). */
+export function updateYtdlp(_force = false): Promise<void> {
+  return Promise.resolve();
 }
 
-/** Download the best m4a audio for a video into `dir`. Returns the file path. Throws with yt-dlp's error. */
-export async function ytdlpDownload(videoId: string, dir: string): Promise<{ path: string; ext: string }> {
-  if (!ytdlpAvailable()) throw new Error('not available');
-  // The yt-dlp inside the APK is older than YouTube's latest changes: make sure it has updated once.
-  const last = Number((await AsyncStorage.getItem(KEY)) ?? 0);
-  if (!last) await updateYtdlp(true);
-  else if (updating) await updating;
-  try {
-    return await timeout(RuvoNative!.ytdlpDownload(videoId, dir), 45000, 'yt-dlp');
-  } catch (e) {
-    RuvoNative!.ytdlpCancel(videoId).catch(() => {});
-    throw e;
-  }
+/** Download via yt-dlp stub. */
+export async function ytdlpDownload(_videoId: string, _dir: string): Promise<{ path: string; ext: string }> {
+  throw new Error('yt-dlp is not available');
 }

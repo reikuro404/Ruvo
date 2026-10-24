@@ -10,6 +10,7 @@ import { normalize } from '../utils/format';
 import Artwork from './Artwork';
 import { navigate } from '../navigation';
 import { prompt } from './Prompt';
+import { deleteTracksWithPrompt } from '../library/deleter';
 
 type M = { track: Track | null; mode: 'menu' | 'playlists'; extra?: { label: string; icon: any; onPress: () => void }[] };
 const useMenu = create<M>(() => ({ track: null, mode: 'menu' }));
@@ -97,6 +98,12 @@ export default function TrackMenuHost() {
                 }
               />
             )}
+            <Item
+              icon="trash-outline"
+              color={t.danger}
+              label="Delete from device"
+              onPress={() => deleteTracksWithPrompt([track.id])}
+            />
             {extra?.map((e) => <Item key={e.label} icon={e.icon} label={e.label} onPress={e.onPress} />)}
           </ScrollView>
         ) : (

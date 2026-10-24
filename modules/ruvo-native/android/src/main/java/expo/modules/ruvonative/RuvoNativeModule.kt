@@ -190,6 +190,31 @@ class RuvoNativeModule : Module() {
       }
     }
 
+    AsyncFunction("deleteAudio") { uriStr: String, path: String?, promise: Promise ->
+      Thread {
+        try {
+          var deleted = false
+          if (uriStr.startsWith("content://")) {
+            try {
+              val uri = Uri.parse(uriStr)
+              val count = context.contentResolver.delete(uri, null, null)
+              if (count > 0) deleted = true
+            } catch (_: Throwable) {}
+          }
+          if (!deleted && path != null && path.isNotBlank()) {
+            val f = File(path.removePrefix("file://"))
+            if (f.exists()) {
+              deleted = f.delete()
+              MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath), null, null)
+            }
+          }
+          promise.resolve(deleted)
+        } catch (e: Throwable) {
+          promise.reject("ERR_DELETE", e.message ?: "delete failed", e)
+        }
+      }.start()
+    }
+
     AsyncFunction("mergeFiles") { partPaths: List<String>, destPath: String, promise: Promise ->
       Thread {
         try {

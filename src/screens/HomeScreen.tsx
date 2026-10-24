@@ -89,7 +89,7 @@ export default function HomeScreen() {
                 <FlatList horizontal data={favTracks.slice(0, 20)} keyExtractor={(x) => x.id} renderItem={({ item }) => <Card track={item} list={favTracks} label="Favourites" />} contentContainerStyle={{ paddingHorizontal: 16 }} showsHorizontalScrollIndicator={false} />
               </>
             )}
-            <SectionHeader>Recently added</SectionHeader>
+            <SectionHeader onMore={() => navigate('Collection', { kind: 'recentlyAdded', key: 'added', title: 'Recently added' })}>Recently added</SectionHeader>
             <FlatList horizontal data={added} keyExtractor={(x) => x.id} renderItem={({ item }) => <Card track={item} list={added} label="Recently added" />} contentContainerStyle={{ paddingHorizontal: 16 }} showsHorizontalScrollIndicator={false} />
           </>
         )}

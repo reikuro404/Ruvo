@@ -38,6 +38,7 @@ type NativeShape = {
   eqPresetLevels(preset: number): Promise<number[]>;
   updateWidget(title: string, artist: string, artPath: string | null, playing: boolean): Promise<boolean>;
   mergeFiles(partPaths: string[], destPath: string): Promise<boolean>;
+  deleteAudio(uri: string, path: string | null): Promise<boolean>;
   addListener(event: 'onWidgetAction', cb: (e: { action: 'playPause' | 'next' | 'previous' }) => void): EventSubscription;
 };
 
