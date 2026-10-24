@@ -11,7 +11,7 @@ const KEY = 'ruvo.ytdlp.updatedAt';
 const DAY = 24 * 60 * 60 * 1000;
 
 export function ytdlpAvailable(): boolean {
-  return Platform.OS === 'android' && typeof (RuvoNative as any)?.ytdlpDownload === 'function';
+  return false;
 }
 
 function timeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {

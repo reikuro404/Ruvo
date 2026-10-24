@@ -18,8 +18,6 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.FileInputStream
 import java.io.FileOutputStream
 
@@ -30,22 +28,6 @@ class RuvoNativeModule : Module() {
   private var equalizer: Equalizer? = null
   private var bassBoost: BassBoost? = null
   private var eqSession: Int = -1
-
-  @Volatile private var ytdlpReady = false
-  private val ytdlpLock = Any()
-  private fun ensureYtdlp() {
-    synchronized(ytdlpLock) {
-      if (!ytdlpReady) {
-        YoutubeDL.getInstance().init(context.applicationContext)
-        ytdlpReady = true
-      }
-    }
-  }
-  private fun ytdlpError(e: Throwable): String {
-    val msg = e.message ?: e.javaClass.simpleName
-    val err = msg.lines().lastOrNull { it.contains("ERROR") } ?: msg.lines().lastOrNull { it.isNotBlank() } ?: msg
-    return err.replace(Regex("^ERROR:\\s*"), "").take(200)
-  }
 
   override fun definition() = ModuleDefinition {
     Name("RuvoNative")
@@ -206,65 +188,6 @@ class RuvoNativeModule : Module() {
       } catch (e: Exception) {
         promise.reject("ERR_SAVE", e.message ?: "save failed", e)
       }
-    }
-
-    // ---------- yt-dlp on the phone (youtubedl-android: bundled Python + yt-dlp) ----------
-    AsyncFunction("ytdlpVersion") { promise: Promise ->
-      Thread {
-        try {
-          ensureYtdlp()
-          promise.resolve(YoutubeDL.getInstance().version(context.applicationContext))
-        } catch (e: Throwable) {
-          promise.reject("ERR_YTDLP", ytdlpError(e), e)
-        }
-      }.start()
-    }
-
-    AsyncFunction("ytdlpUpdate") { promise: Promise ->
-      Thread {
-        try {
-          ensureYtdlp()
-          val st = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel._STABLE)
-          promise.resolve(mapOf("status" to (st?.name ?: "UNKNOWN"), "version" to YoutubeDL.getInstance().version(context.applicationContext)))
-        } catch (e: Throwable) {
-          promise.reject("ERR_YTDLP_UPDATE", ytdlpError(e), e)
-        }
-      }.start()
-    }
-
-    AsyncFunction("ytdlpDownload") { videoId: String, outDir: String, promise: Promise ->
-      Thread {
-        try {
-          ensureYtdlp()
-          val dir = File(outDir.removePrefix("file://")).apply { mkdirs() }
-          val prefix = "$videoId.ytdlp."
-          dir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
-          val req = YoutubeDLRequest("https://www.youtube.com/watch?v=$videoId")
-          req.addOption("-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio")
-          req.addOption("-o", File(dir, "$prefix%(ext)s").absolutePath)
-          req.addOption("--no-playlist")
-          req.addOption("--no-part")
-          req.addOption("--no-mtime")
-          req.addOption("--fixup", "never")
-          req.addOption("--retries", 3)
-          req.addOption("--socket-timeout", 15)
-          req.addOption("--concurrent-fragments", 4)
-          req.addOption("--buffer-size", "16M")
-          req.addOption("--extractor-args", "youtube:player_client=ios,android,web")
-          val resp = YoutubeDL.getInstance().execute(req, "ruvo-$videoId")
-          val out = dir.listFiles { f -> f.name.startsWith(prefix) }?.maxByOrNull { it.length() }
-          if (out == null || out.length() < 20000) {
-            throw IllegalStateException("no file. " + (resp.err.lines().lastOrNull { it.contains("ERROR") } ?: ""))
-          }
-          promise.resolve(mapOf("path" to out.absolutePath, "ext" to out.extension))
-        } catch (e: Throwable) {
-          promise.reject("ERR_YTDLP", ytdlpError(e), e)
-        }
-      }.start()
-    }
-
-    AsyncFunction("ytdlpCancel") { videoId: String ->
-      try { YoutubeDL.getInstance().destroyProcessById("ruvo-$videoId") } catch (e: Throwable) { false }
     }
 
     AsyncFunction("mergeFiles") { partPaths: List<String>, destPath: String, promise: Promise ->

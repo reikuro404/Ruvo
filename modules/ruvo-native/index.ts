@@ -37,10 +37,6 @@ type NativeShape = {
   eqApply(enabled: boolean, levels: number[], bass: number): Promise<boolean>;
   eqPresetLevels(preset: number): Promise<number[]>;
   updateWidget(title: string, artist: string, artPath: string | null, playing: boolean): Promise<boolean>;
-  ytdlpVersion(): Promise<string>;
-  ytdlpUpdate(): Promise<{ status: string; version: string }>;
-  ytdlpDownload(videoId: string, outDir: string): Promise<{ path: string; ext: string }>;
-  ytdlpCancel(videoId: string): Promise<boolean>;
   mergeFiles(partPaths: string[], destPath: string): Promise<boolean>;
   addListener(event: 'onWidgetAction', cb: (e: { action: 'playPause' | 'next' | 'previous' }) => void): EventSubscription;
 };
