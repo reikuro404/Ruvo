@@ -1,0 +1,12 @@
+services:
+  ruvo-server:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      - RUVO_TOKEN=${RUVO_TOKEN:-}
+    volumes:
+      - ruvo-cache:/data
+    restart: unless-stopped
+volumes:
+  ruvo-cache:
