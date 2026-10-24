@@ -74,7 +74,7 @@
           "android": {
             "usesCleartextTraffic": true,
             "enableProguardInReleaseBuilds": true,
-            "useLegacyPackaging": false,
+            "useLegacyPackaging": true,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "extraProguardRules": "-keep class com.doublesymmetry.trackplayer.** { *; }\n-keep class androidx.media3.** { *; }\n-keep class expo.modules.ruvonative.** { *; }",

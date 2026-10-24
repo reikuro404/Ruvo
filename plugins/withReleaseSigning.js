@@ -29,6 +29,13 @@ module.exports = function withReleaseSigning(config) {
       /(release\s*\{[^}]*?)signingConfig signingConfigs\.debug/s,
       `$1signingConfig project.hasProperty('RUVO_STORE_FILE') ? signingConfigs.release : signingConfigs.debug`
     );
+    // Inject arm64-v8a abiFilter to exclude x86, x86_64, and armeabi-v7a from final APK
+    if (!g.includes('abiFilters "arm64-v8a"')) {
+      g = g.replace(
+        /defaultConfig\s*\{/,
+        `defaultConfig {\n        ndk {\n            abiFilters "arm64-v8a"\n        }`
+      );
+    }
     cfg.modResults.contents = g;
     return cfg;
   });
