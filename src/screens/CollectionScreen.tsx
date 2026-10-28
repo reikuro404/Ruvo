@@ -128,6 +128,11 @@ export default function CollectionScreen() {
         <Pressable hitSlop={10} onPress={() => nav.goBack()} style={{ padding: 6 }}>
           <Ionicons name="chevron-back" size={26} color={t.text} />
         </Pressable>
+        {kind === 'allSongs' && (
+          <Pressable hitSlop={10} onPress={() => nav.navigate('AllSongs')} style={{ marginLeft: 'auto', padding: 6 }}>
+            <Ionicons name="filter" size={22} color={t.accent2} />
+          </Pressable>
+        )}
       </View>
       <TrackList
         tracks={tracks}

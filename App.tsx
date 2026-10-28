@@ -23,6 +23,7 @@ import NowPlayingScreen from './src/screens/NowPlayingScreen';
 import QueueScreen from './src/screens/QueueScreen';
 import CollectionScreen from './src/screens/CollectionScreen';
 import EqualizerScreen from './src/screens/EqualizerScreen';
+import AllSongsScreen from './src/screens/AllSongsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -104,6 +105,7 @@ export default function App() {
       <NavigationContainer ref={navRef} theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: t.bg, card: t.surface, primary: t.accent2 } }}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
           <Stack.Screen name="Tabs" component={TabsScreen} />
+          <Stack.Screen name="AllSongs" component={AllSongsScreen} options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="Collection" component={CollectionScreen} options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="Equalizer" component={EqualizerScreen} options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="NowPlaying" component={NowPlayingScreen} options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

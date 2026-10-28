@@ -2,7 +2,7 @@ import React, { useMemo, useState, useDeferredValue } from 'react';
 import { View, Text, Pressable, FlatList, StyleSheet, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLibrary, searchTracks, Album, Artist, Folder } from '../store/library';
-import { Screen, Title, SearchBox, Chips, Empty, GradientButton } from '../components/UI';
+import { Screen, Title, SearchBox, Chips, Empty, GradientButton, OutlineButton } from '../components/UI';
 import TrackList from '../components/TrackList';
 import Artwork from '../components/Artwork';
 import { useTheme } from '../theme';
@@ -72,6 +72,7 @@ export default function LibraryScreen() {
       {tab === 'songs' && filteredSongs.length > 0 && (
         <View style={styles.actions}>
           <GradientButton small label="Shuffle" icon="shuffle" onPress={() => controller.playList(filteredSongs.map((s) => s.id), undefined, { label: nq ? `Search: ${dq}` : 'All songs', shuffle: true, isAll: !nq })} />
+          <OutlineButton label="All Songs & Filters" icon="filter" onPress={() => navigate('AllSongs')} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
         </View>
       )}
     </View>
@@ -85,7 +86,7 @@ export default function LibraryScreen() {
 
   return (
     <Screen>
-      <Title>Library</Title>
+      <Title right={<Pressable hitSlop={10} onPress={() => navigate('AllSongs')}><Ionicons name="filter-circle-outline" size={26} color={t.accent2} /></Pressable>}>Library</Title>
       <SearchBox value={q} onChangeText={setQ} placeholder="Search songs, artists, albums" />
       {tab === 'songs' ? (
         <TrackList tracks={filteredSongs} label={nq ? `Search: ${dq}` : 'All songs'} isAll={!nq} empty={empty} header={header} refreshControl={refresh} />
@@ -118,5 +119,5 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 68 },
   iconBox: { width: 52, height: 52, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 10 },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator, Keyboard } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,7 +43,7 @@ function JobRow({ job }: { job: Job }) {
         <Text numberOfLines={job.status === 'error' ? 8 : 1} style={{ color, fontSize: 12, marginTop: 3 }}>
           {STATUS[job.status]}
           {job.status === 'downloading' ? ` ${Math.round(job.progress * 100)}%` : ''}
-          {job.status === 'done' && job.via ? (job.via === 'server' ? ' · MP3 via your server' : ' · M4A, downloaded on phone') : ''}
+          {job.status === 'done' && job.via ? (job.via === 'server' ? ' • MP3 via your server' : ' • M4A, downloaded on phone') : ''}
           {job.error ? `: ${job.error}` : ''}
         </Text>
         {job.status === 'downloading' && (
@@ -69,24 +69,74 @@ export default function DownloadScreen() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [via, setVia] = useState<'device' | 'server' | ''>('');
+  const reqIdRef = useRef(0);
   const jobs = useDownloads((s) => s.jobs);
   const mode = useSettings((s) => s.downloadMode);
 
-  const run = async () => {
-    if (!q.trim()) return;
+  // Live debounced search as user types
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setResults([]);
+      setErr('');
+      setBusy(false);
+      return;
+    }
+
+    if (trimmed.length < 2) {
+      return;
+    }
+
+    const currentReq = ++reqIdRef.current;
+    setBusy(true);
+    setErr('');
+
+    const timer = setTimeout(async () => {
+      try {
+        const r = await search(trimmed);
+        if (reqIdRef.current === currentReq) {
+          setResults(r.results);
+          setVia(r.via);
+          if (!r.results.length) setErr('No results. Try different words.');
+        }
+      } catch (e: any) {
+        if (reqIdRef.current === currentReq) {
+          setErr(String(e?.message ?? e).slice(0, 220));
+          setResults([]);
+        }
+      } finally {
+        if (reqIdRef.current === currentReq) {
+          setBusy(false);
+        }
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const runImmediate = async () => {
+    const trimmed = q.trim();
+    if (!trimmed) return;
     Keyboard.dismiss();
+    const currentReq = ++reqIdRef.current;
     setBusy(true);
     setErr('');
     try {
-      const r = await search(q.trim());
-      setResults(r.results);
-      setVia(r.via);
-      if (!r.results.length) setErr('No results. Try different words.');
+      const r = await search(trimmed);
+      if (reqIdRef.current === currentReq) {
+        setResults(r.results);
+        setVia(r.via);
+        if (!r.results.length) setErr('No results. Try different words.');
+      }
     } catch (e: any) {
-      setErr(String(e?.message ?? e).slice(0, 220));
-      setResults([]);
+      if (reqIdRef.current === currentReq) {
+        setErr(String(e?.message ?? e).slice(0, 220));
+        setResults([]);
+      }
     } finally {
-      setBusy(false);
+      if (reqIdRef.current === currentReq) {
+        setBusy(false);
+      }
     }
   };
 
@@ -95,10 +145,18 @@ export default function DownloadScreen() {
   return (
     <Screen>
       <Title>Download</Title>
-      <SearchBox value={q} onChangeText={setQ} placeholder="Song name, e.g. tum hi ho arijit" onSubmit={run} />
-      <Text style={{ color: t.faint, fontSize: 12, marginHorizontal: 18, marginTop: 8 }}>
-        {mode === 'server' ? 'Using your download server (MP3).' : mode === 'auto' ? 'Downloads on the phone (M4A); uses your server as a backup if one is set.' : 'Downloads on the phone (M4A).'}
-      </Text>
+      <SearchBox value={q} onChangeText={setQ} placeholder="Live search: song or artist…" onSubmit={runImmediate} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 18, marginTop: 8 }}>
+        <Text style={{ color: t.faint, fontSize: 12, flex: 1 }}>
+          {mode === 'server' ? 'Using download server (MP3)' : mode === 'auto' ? 'Phone M4A (server backup)' : 'Direct phone download (M4A)'}
+        </Text>
+        {busy && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <ActivityIndicator size="small" color={t.accent2} />
+            <Text style={{ color: t.accent2, fontSize: 11, fontWeight: '600' }}>Live searching…</Text>
+          </View>
+        )}
+      </View>
       <FlatList
         data={results}
         keyExtractor={(r) => r.id}
@@ -119,7 +177,7 @@ export default function DownloadScreen() {
                 ))}
               </View>
             )}
-            {busy && <ActivityIndicator color={t.accent2} style={{ marginTop: 24 }} />}
+            {busy && results.length === 0 && <ActivityIndicator color={t.accent2} style={{ marginTop: 28 }} />}
             {!!err && <Text style={{ color: t.danger, margin: 18 }}>{err}</Text>}
             {results.length > 0 && (
               <Text style={{ color: t.sub, marginHorizontal: 16, marginTop: 16, marginBottom: 6, fontWeight: '700' }}>
@@ -130,7 +188,7 @@ export default function DownloadScreen() {
         }
         ListEmptyComponent={
           !busy && !err && jobs.length === 0 ? (
-            <Empty icon="cloud-download-outline" title="Find a song" body="Type a song name and tap search. Downloads go straight into your library with title, artist and cover art." />
+            <Empty icon="cloud-download-outline" title="Live Song Search" body="Start typing any song or artist. Results appear automatically as you type." />
           ) : null
         }
         renderItem={({ item }) => {
@@ -144,7 +202,7 @@ export default function DownloadScreen() {
                   {item.title}
                 </Text>
                 <Text numberOfLines={1} style={{ color: t.sub, fontSize: 12, marginTop: 3 }}>
-                  {item.channel} · {item.durationText || formatTime(item.duration)}
+                  {item.channel} • {item.durationText || formatTime(item.duration)}
                 </Text>
               </View>
               <Pressable

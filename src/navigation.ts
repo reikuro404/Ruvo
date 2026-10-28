@@ -6,6 +6,7 @@ export type RootStack = {
   Queue: undefined;
   Collection: { kind: 'album' | 'artist' | 'folder' | 'playlist' | 'favorites' | 'recent' | 'mostPlayed' | 'recentlyAdded' | 'allSongs' | 'downloads'; key: string; title: string };
   Equalizer: undefined;
+  AllSongs: undefined;
 };
 
 export const navRef = createNavigationContainerRef<RootStack>();

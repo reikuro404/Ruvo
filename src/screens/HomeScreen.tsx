@@ -69,6 +69,23 @@ export default function HomeScreen() {
               </View>
             </View>
 
+            <Pressable
+              onPress={() => navigate('AllSongs')}
+              style={[styles.allSongsBanner, { backgroundColor: t.card, borderColor: t.border }]}
+              android_ripple={{ color: '#ffffff14' }}
+            >
+              <View style={[styles.allSongsIconBox, { backgroundColor: t.accent + '22' }]}>
+                <Ionicons name="musical-notes" size={20} color={t.accent2} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>All Songs</Text>
+                <Text style={{ color: t.sub, fontSize: 12, marginTop: 2 }}>
+                  Search, filter by artist, album, duration & more • {songs.length} tracks
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={t.faint} />
+            </Pressable>
+
             {recent.length > 0 && (
               <>
                 <SectionHeader onMore={() => navigate('Collection', { kind: 'recent', key: 'recent', title: 'Recently played' })}>Recently played</SectionHeader>
@@ -100,4 +117,20 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { marginHorizontal: 16, marginTop: 6, padding: 16, borderRadius: 18, borderWidth: 1 },
+  allSongsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  allSongsIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
