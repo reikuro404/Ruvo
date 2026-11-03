@@ -210,8 +210,9 @@ class RuvoNativeModule : Module() {
               val count = context.contentResolver.delete(uri, null, null)
               if (count > 0) deleted = true
             } catch (_: Throwable) {}
-            if (!deleted && !targetPath.isNullOrBlank()) {
-              val f = File(targetPath.removePrefix("file://"))
+            val finalPath = targetPath
+            if (!deleted && !finalPath.isNullOrBlank()) {
+              val f = File(finalPath.removePrefix("file://"))
               if (f.exists()) {
                 deleted = f.delete()
                 MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath), null, null)
