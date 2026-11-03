@@ -23,7 +23,87 @@ export async function saveArtwork(key: string, bytes: Uint8Array, mime = 'image/
   return path;
 }
 
-/** Read title/artist/album/duration/cover from an MP3 or M4A file without loading all of it. */
+function parseFlac(bytes: Uint8Array): { title?: string; artist?: string; album?: string; duration?: number; cover?: Uint8Array; coverMime?: string } {
+  if (bytes.length < 8 || bytes[0] !== 0x66 || bytes[1] !== 0x4c || bytes[2] !== 0x61 || bytes[3] !== 0x43) {
+    return {};
+  }
+  let pos = 4;
+  let duration = 0;
+  let title = '';
+  let artist = '';
+  let album = '';
+  let cover: Uint8Array | undefined;
+  let coverMime = 'image/jpeg';
+
+  while (pos + 4 <= bytes.length) {
+    const header = bytes[pos];
+    const isLast = (header & 0x80) !== 0;
+    const type = header & 0x7f;
+    const len = (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+    pos += 4;
+    if (pos + len > bytes.length) break;
+
+    if (type === 0 && len >= 34) {
+      const sr = ((bytes[pos + 10] << 12) | (bytes[pos + 11] << 4) | (bytes[pos + 12] >> 4)) >>> 0;
+      const totalSamples =
+        ((bytes[pos + 13] & 0x0f) * 4294967296) +
+        ((bytes[pos + 14] << 24) >>> 0) +
+        (bytes[pos + 15] << 16) +
+        (bytes[pos + 16] << 8) +
+        bytes[pos + 17];
+      if (sr > 0 && totalSamples > 0) {
+        duration = totalSamples / sr;
+      }
+    } else if (type === 4) {
+      let p = pos;
+      const vendorLen = (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0;
+      p += 4 + vendorLen;
+      if (p + 4 <= pos + len) {
+        const commentCount = (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0;
+        p += 4;
+        const decoder = new TextDecoder('utf-8');
+        for (let i = 0; i < commentCount && p + 4 <= pos + len; i++) {
+          const cLen = (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0;
+          p += 4;
+          if (p + cLen <= pos + len) {
+            const comment = decoder.decode(bytes.subarray(p, p + cLen));
+            p += cLen;
+            const eq = comment.indexOf('=');
+            if (eq > 0) {
+              const k = comment.slice(0, eq).toUpperCase();
+              const v = comment.slice(eq + 1).trim();
+              if (k === 'TITLE' && !title) title = v;
+              else if (k === 'ARTIST' && !artist) artist = v;
+              else if (k === 'ALBUM' && !album) album = v;
+            }
+          }
+        }
+      }
+    } else if (type === 6) {
+      let p = pos;
+      p += 4;
+      const mimeLen = ((bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
+      p += 4;
+      if (p + mimeLen <= pos + len) {
+        coverMime = new TextDecoder('ascii').decode(bytes.subarray(p, p + mimeLen)) || 'image/jpeg';
+        p += mimeLen;
+        const descLen = ((bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
+        p += 4 + descLen + 16;
+        if (p + 4 <= pos + len) {
+          const dataLen = ((bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
+          p += 4;
+          if (p + dataLen <= pos + len && dataLen > 0) {
+            cover = bytes.slice(p, p + dataLen);
+          }
+        }
+      }
+    }
+    if (isLast) break;
+  }
+  return { title, artist, album, duration, cover, coverMime };
+}
+
+/** Read title/artist/album/duration/cover from an audio file without loading all of it. */
 export async function readTagsFromFile(uri: string): Promise<{ title?: string; artist?: string; album?: string; duration?: number; artwork?: string | null }> {
   const info = await FileSystem.getInfoAsync(uri);
   if (!info.exists) return {};
@@ -34,6 +114,10 @@ export async function readTagsFromFile(uri: string): Promise<{ title?: string; a
     const need = Math.min(size, id3Size(head) + 8192);
     const buf = need > head.length ? await readRange(uri, 0, need) : head;
     tags = readId3(buf, size);
+  } else if (head[0] === 0x66 && head[1] === 0x4c && head[2] === 0x61 && head[3] === 0x43) {
+    const need = Math.min(size, 256 * 1024);
+    const buf = need > head.length ? await readRange(uri, 0, need) : head;
+    tags = parseFlac(buf);
   } else if (String.fromCharCode(head[4], head[5], head[6], head[7]) === 'ftyp') {
     // find the moov box, which may be at the end of the file
     let off = 0;

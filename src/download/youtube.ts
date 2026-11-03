@@ -113,6 +113,22 @@ export async function searchYouTube(query: string): Promise<SearchResult[]> {
   }));
 }
 
+export async function getPlaylistVideos(playlistId: string): Promise<{ title: string; videos: SearchResult[] }> {
+  const y = await searchClient();
+  const pl: any = await withTimeout(y.getPlaylist(playlistId), 30000, 'Playlist lookup');
+  const title = pl.info?.title?.toString?.() ?? 'YouTube Playlist';
+  const vids: any[] = (pl.videos ?? []).filter((v: any) => v && v.id);
+  const videos: SearchResult[] = vids.map((v) => ({
+    id: v.id,
+    title: v.title?.toString?.() ?? String(v.title ?? ''),
+    channel: v.author?.name ?? pl.info?.author?.name ?? '',
+    duration: v.duration?.seconds ?? 0,
+    durationText: v.duration?.text ?? '',
+    thumbnail: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+  }));
+  return { title, videos };
+}
+
 export type AudioStream = {
   url: string;
   mime: string;

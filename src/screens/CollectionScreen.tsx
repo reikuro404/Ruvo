@@ -8,6 +8,8 @@ import TrackList from '../components/TrackList';
 import Artwork from '../components/Artwork';
 import { GradientButton, OutlineButton, Empty } from '../components/UI';
 import { prompt } from '../components/Prompt';
+import MiniPlayer from '../components/MiniPlayer';
+import { exportPlaylistM3U } from '../library/m3u';
 import { useTheme } from '../theme';
 import { controller } from '../player/controller';
 import type { Track } from '../types';
@@ -71,10 +73,14 @@ export default function CollectionScreen() {
         </View>
       )}
       {playlist && (
-        <View style={{ flexDirection: 'row', gap: 18, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 14 }}>
           <Pressable hitSlop={6} onPress={() => setEditing((e) => !e)} style={styles.link}>
             <Ionicons name={editing ? 'checkmark' : 'swap-vertical'} size={17} color={t.accent2} />
             <Text style={[styles.linkText, { color: t.accent2 }]}>{editing ? 'Done' : 'Reorder'}</Text>
+          </Pressable>
+          <Pressable hitSlop={6} onPress={() => exportPlaylistM3U(playlist)} style={styles.link}>
+            <Ionicons name="share-outline" size={17} color={t.accent2} />
+            <Text style={[styles.linkText, { color: t.accent2 }]}>Export (.m3u)</Text>
           </Pressable>
           <Pressable hitSlop={6} onPress={() => prompt('Rename playlist', playlist.name, (v) => s.renamePlaylist(playlist.id, v))} style={styles.link}>
             <Ionicons name="pencil" size={16} color={t.accent2} />
@@ -108,22 +114,22 @@ export default function CollectionScreen() {
   const editControls =
     playlist && editing
       ? (tr: Track, i: number) => (
-          <View style={{ flexDirection: 'row' }}>
-            <Pressable hitSlop={6} onPress={() => s.movePlaylistItem(playlist.id, i, i - 1)} style={styles.editBtn}>
-              <Ionicons name="chevron-up" size={20} color={i === 0 ? t.faint : t.text} />
-            </Pressable>
-            <Pressable hitSlop={6} onPress={() => s.movePlaylistItem(playlist.id, i, i + 1)} style={styles.editBtn}>
-              <Ionicons name="chevron-down" size={20} color={i === tracks.length - 1 ? t.faint : t.text} />
-            </Pressable>
-            <Pressable hitSlop={6} onPress={() => s.removeFromPlaylist(playlist.id, i)} style={styles.editBtn}>
-              <Ionicons name="remove-circle-outline" size={20} color={t.danger} />
-            </Pressable>
-          </View>
-        )
+        <View style={{ flexDirection: 'row' }}>
+          <Pressable hitSlop={6} onPress={() => s.movePlaylistItem(playlist.id, i, i - 1)} style={styles.editBtn}>
+            <Ionicons name="chevron-up" size={20} color={i === 0 ? t.faint : t.text} />
+          </Pressable>
+          <Pressable hitSlop={6} onPress={() => s.movePlaylistItem(playlist.id, i, i + 1)} style={styles.editBtn}>
+            <Ionicons name="chevron-down" size={20} color={i === tracks.length - 1 ? t.faint : t.text} />
+          </Pressable>
+          <Pressable hitSlop={6} onPress={() => s.removeFromPlaylist(playlist.id, i)} style={styles.editBtn}>
+            <Ionicons name="remove-circle-outline" size={20} color={t.danger} />
+          </Pressable>
+        </View>
+      )
       : undefined;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <View style={styles.bar}>
         <Pressable hitSlop={10} onPress={() => nav.goBack()} style={{ padding: 6 }}>
           <Ionicons name="chevron-back" size={26} color={t.text} />
@@ -141,6 +147,7 @@ export default function CollectionScreen() {
         rightFor={editControls}
         empty={<Empty icon="musical-notes-outline" title="No songs here yet" body={playlist ? 'Long-press any song and choose “Add to playlist”.' : undefined} />}
       />
+      <MiniPlayer />
     </View>
   );
 }

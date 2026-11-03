@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Dimensions, ScrollView, Modal, Platform, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { View, Text, Pressable, StyleSheet, Dimensions, ScrollView, Modal, Platform, ActivityIndicator, PanResponder } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import JsSlider from '../components/JsSlider';
@@ -51,29 +51,46 @@ function usePalette(uri: string | null) {
 }
 
 function LyricsView({ lyrics, loading, error }: { lyrics: Lyrics | null; loading: boolean; error: string }) {
-  const { position } = useProgress(300);
+  const { position } = useProgress(250);
   const ref = useRef<ScrollView>(null);
   const lines = lyrics?.synced;
   const idx = lines ? activeLine(lines, position) : -1;
+
   useEffect(() => {
-    if (idx >= 0) ref.current?.scrollTo({ y: Math.max(0, idx * 40 - 120), animated: true });
+    if (idx >= 0) {
+      ref.current?.scrollTo({ y: Math.max(0, idx * 52 - 140), animated: true });
+    }
   }, [idx]);
-  if (loading) return <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />;
+
+  if (loading) return <ActivityIndicator color="#22D3EE" size="large" style={{ marginTop: 60 }} />;
   if (error) return <Text style={styles.lyricInfo}>{error}</Text>;
   if (!lyrics) return <Text style={styles.lyricInfo}>No lyrics found for this song.</Text>;
-  if (lyrics.instrumental) return <Text style={styles.lyricInfo}>Instrumental</Text>;
+  if (lyrics.instrumental) return <Text style={styles.lyricInfo}>♪ Instrumental ♪</Text>;
+
   return (
-    <ScrollView ref={ref} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 20 }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={ref} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 40, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
       {lines
         ? lines.map((l, i) => (
-            <Pressable key={i} onPress={() => TrackPlayer.seekTo(l.time)}>
-              <Text style={[styles.lyric, { height: 40, opacity: i === idx ? 1 : 0.45, fontSize: i === idx ? 21 : 18 }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Pressable key={i} onPress={() => TrackPlayer.seekTo(l.time)} style={{ paddingVertical: 8, paddingHorizontal: 8 }}>
+              <Text
+                style={[
+                  styles.lyric,
+                  {
+                    opacity: i === idx ? 1 : 0.42,
+                    fontSize: i === idx ? 21 : 16,
+                    color: i === idx ? '#22D3EE' : '#ffffff',
+                    fontWeight: i === idx ? '800' : '600',
+                  },
+                ]}
+              >
                 {l.text || '♪'}
               </Text>
             </Pressable>
           ))
-        : <Text style={[styles.lyric, { lineHeight: 28 }]}>{lyrics.plain}</Text>}
-      <Text style={{ color: '#ffffff66', fontSize: 11, textAlign: 'center', marginTop: 20 }}>Lyrics from lrclib.net</Text>
+        : <Text style={[styles.lyric, { lineHeight: 32, fontSize: 16, opacity: 0.9, textAlign: 'center' }]}>{lyrics.plain}</Text>}
+      <Text style={{ color: '#ffffff66', fontSize: 11, textAlign: 'center', marginTop: 30, marginBottom: 20 }}>
+        {lyrics.source === 'local' ? 'Local synchronized lyrics (.lrc)' : 'Lyrics from lrclib.net'}
+      </Text>
     </ScrollView>
   );
 }
@@ -113,6 +130,38 @@ function SleepSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   );
 }
 
+function SpeedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const t = useTheme();
+  const { playbackRate } = usePlayerUi();
+  const rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: '#0008' }} onPress={onClose} />
+      <View style={[styles.sheet, { backgroundColor: t.card }]}>
+        <Text style={{ color: t.text, fontSize: 18, fontWeight: '800', marginBottom: 6 }}>Playback speed</Text>
+        <Text style={{ color: t.sub, marginBottom: 14 }}>Speed up or slow down audio in real-time.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {rates.map((r) => {
+            const on = playbackRate === r;
+            return (
+              <Pressable
+                key={r}
+                onPress={() => {
+                  controller.setPlaybackRate(r);
+                  onClose();
+                }}
+                style={[styles.sleepOpt, { borderColor: on ? t.accent2 : t.border, backgroundColor: on ? t.accent + '22' : 'transparent' }]}
+              >
+                <Text style={{ color: on ? t.accent2 : t.text, fontSize: 15, fontWeight: '700' }}>{r}x</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function NowPlayingScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
@@ -131,6 +180,27 @@ export default function NowPlayingScreen() {
   const [lyLoading, setLyLoading] = useState(false);
   const [lyErr, setLyErr] = useState('');
   const [sleepOpen, setSleepOpen] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const { playbackRate } = usePlayerUi();
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) => {
+          return Math.abs(gesture.dy) > 20 || Math.abs(gesture.dx) > 30;
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 60 && Math.abs(gesture.dy) > Math.abs(gesture.dx)) {
+            nav.goBack();
+          } else if (gesture.dx < -60) {
+            controller.next();
+          } else if (gesture.dx > 60) {
+            controller.previous();
+          }
+        },
+      }),
+    [nav]
+  );
 
   useEffect(() => {
     if (!showLyrics || !track) return;
@@ -196,7 +266,7 @@ export default function NowPlayingScreen() {
         </Pressable>
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} {...panResponder.panHandlers}>
         {showLyrics ? (
           <View style={{ flex: 1, width: '100%' }}>
             <LyricsView lyrics={lyrics} loading={lyLoading} error={lyErr} />
@@ -289,6 +359,12 @@ export default function NowPlayingScreen() {
               <Text style={styles.extraText}>EQ</Text>
             </Pressable>
           )}
+          <Pressable hitSlop={10} onPress={() => setSpeedOpen(true)} style={styles.extra}>
+            <Ionicons name="speedometer-outline" size={21} color={playbackRate !== 1.0 ? '#22D3EE' : '#fff'} />
+            <Text style={[styles.extraText, playbackRate !== 1.0 && { color: '#22D3EE' }]}>
+              {playbackRate === 1.0 ? 'Speed' : `${playbackRate}x`}
+            </Text>
+          </Pressable>
           <Pressable hitSlop={10} onPress={() => nav.navigate('Queue')} style={styles.extra}>
             <MaterialCommunityIcons name="playlist-music" size={22} color="#fff" />
             <Text style={styles.extraText}>Queue</Text>
@@ -296,6 +372,7 @@ export default function NowPlayingScreen() {
         </View>
       </View>
       <SleepSheet visible={sleepOpen} onClose={() => setSleepOpen(false)} />
+      <SpeedSheet visible={speedOpen} onClose={() => setSpeedOpen(false)} />
     </LinearGradient>
   );
 }

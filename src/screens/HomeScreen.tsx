@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, View, Text, Pressable, StyleSheet, FlatList } from 'react-native';
+import { ScrollView, View, Text, Pressable, StyleSheet, FlatList, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLibrary, mostPlayed } from '../store/library';
 import { Screen, Title, SectionHeader, GradientButton, OutlineButton, Empty } from '../components/UI';
@@ -44,6 +44,19 @@ export default function HomeScreen() {
 
   const shuffleAll = () => controller.playList(songs.map((s) => s.id), undefined, { label: 'All songs', shuffle: true, isAll: true });
 
+  const handleScan = async () => {
+    try {
+      await scanLibrary();
+    } catch (e: any) {
+      if (/denied/i.test(String(e?.message ?? e))) {
+        Alert.alert('Permission Required', 'Ruvo needs permission to access audio files on your device.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ]);
+      }
+    }
+  };
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
@@ -53,7 +66,7 @@ export default function HomeScreen() {
             icon="musical-notes-outline"
             title={scanning ? 'Scanning your music…' : 'No songs yet'}
             body="Ruvo plays the music on your phone. Allow access to your music, or download songs from the Download tab."
-            action={!scanning ? <GradientButton label="Scan my music" icon="refresh" onPress={() => scanLibrary().catch(() => {})} /> : undefined}
+            action={!scanning ? <GradientButton label="Scan my music" icon="refresh" onPress={handleScan} /> : undefined}
           />
         ) : (
           <>

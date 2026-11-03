@@ -40,7 +40,7 @@ type LibState = UserData &
     removeTrack: (id: string) => void;
     removeTracks: (ids: string[]) => void;
     toggleFavorite: (id: string) => void;
-    updateTrackInfo: (id: string, title: string, artist: string) => void;
+    updateTrackInfo: (id: string, title: string, artist: string, album?: string) => void;
     markPlayed: (id: string) => void;
     createPlaylist: (name: string, trackIds?: string[]) => Playlist;
     renamePlaylist: (id: string, name: string) => void;
@@ -85,11 +85,15 @@ function derive(tracks: Track[]): Derived {
 }
 
 export function splitArtists(artist: string): string[] {
-  const parts = (artist || 'Unknown artist')
-    .split(/\s*(?:,|&|;|\/|\sfeat\.?\s|\sft\.?\s|\sx\s)\s*/i)
+  const raw = (artist || '').trim();
+  if (!raw || raw === '<unknown>') return ['Unknown artist'];
+  // Split on multi-artist delimiters like ';', 'feat.', 'ft.', 'featuring', 'with', 'vs.'
+  // Do NOT split on '&' or '/' because band names like AC/DC, Simon & Garfunkel, Earth, Wind & Fire get broken up.
+  const parts = raw
+    .split(/\s*(?:;\s*|\s+(?:feat\.?|ft\.?|featuring|with|vs\.?)\s+)/i)
     .map((s) => s.trim())
     .filter(Boolean);
-  return parts.length ? parts : ['Unknown artist'];
+  return parts.length ? parts : [raw];
 }
 
 let loading: Promise<void> | null = null;
@@ -160,11 +164,23 @@ export const useLibrary = create<LibState>((set, get) => ({
     saveUser(get());
   },
 
-  updateTrackInfo: (id, title, artist) => {
-    const tracks = get().tracks.map((t) => (t.id === id ? { ...t, title: title.trim() || t.title, artist: artist.trim() || t.artist } : t));
+  updateTrackInfo: (id, title, artist, album) => {
+    const tracks = get().tracks.map((t) =>
+      t.id === id
+        ? {
+            ...t,
+            title: title.trim() || t.title,
+            artist: artist.trim() || t.artist,
+            album: album?.trim() || t.album,
+          }
+        : t
+    );
     const t = tracks.find((x) => x.id === id);
     const d = get().downloads[id];
-    const downloads = d && t ? { ...get().downloads, [id]: { ...d, title: t.title, artist: t.artist } } : get().downloads;
+    const downloads =
+      d && t
+        ? { ...get().downloads, [id]: { ...d, title: t.title, artist: t.artist, album: t.album } }
+        : get().downloads;
     set({ tracks, downloads, ...derive(tracks) });
     writeJSON('library.json', { tracks, lastScan: get().lastScan }, 50);
     saveUser(get());

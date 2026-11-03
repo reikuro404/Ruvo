@@ -7,6 +7,7 @@ import Artwork from '../components/Artwork';
 import { prompt } from '../components/Prompt';
 import { useTheme } from '../theme';
 import { navigate } from '../navigation';
+import { importPlaylistM3U } from '../library/m3u';
 
 export default function PlaylistsScreen() {
   const t = useTheme();
@@ -28,7 +29,20 @@ export default function PlaylistsScreen() {
 
   return (
     <Screen>
-      <Title right={<Pressable hitSlop={10} onPress={create}><Ionicons name="add-circle" size={30} color={t.accent2} /></Pressable>}>Playlists</Title>
+      <Title
+        right={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Pressable hitSlop={10} onPress={importPlaylistM3U} accessibilityLabel="Import M3U playlist">
+              <Ionicons name="folder-open-outline" size={24} color={t.accent2} />
+            </Pressable>
+            <Pressable hitSlop={10} onPress={create} accessibilityLabel="New playlist">
+              <Ionicons name="add-circle" size={30} color={t.accent2} />
+            </Pressable>
+          </View>
+        }
+      >
+        Playlists
+      </Title>
       <FlatList
         data={playlists}
         keyExtractor={(p) => p.id}

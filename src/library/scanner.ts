@@ -42,18 +42,26 @@ async function scanAndroid(): Promise<Track[]> {
   if (!RuvoNative) throw new Error('Native module missing');
   if (!(await ensurePermission())) throw new Error('Permission to read music was denied');
   const rows = await RuvoNative.scanAudio(Math.max(0, getSettings().minDurationSec) * 1000);
-  return rows.map((r) => ({
-    id: 'ms:' + r.mediaId,
-    uri: r.uri,
-    title: r.title || (r.path ? r.path.split('/').pop()!.replace(/\.[^.]+$/, '') : 'Unknown'),
-    artist: !r.artist || r.artist === '<unknown>' ? 'Unknown artist' : r.artist,
-    album: r.album || 'Unknown album',
-    albumId: r.albumId,
-    duration: r.duration,
-    folder: r.folder || 'Music',
-    dateAdded: r.dateAdded,
-    source: 'device' as const,
-  }));
+  const excluded = (getSettings().excludedFolders ?? []).map((x) => x.toLowerCase().trim()).filter(Boolean);
+  const isExcluded = (target: string) => {
+    if (!target || !excluded.length) return false;
+    const lower = target.toLowerCase();
+    return excluded.some((ex) => lower.includes(ex));
+  };
+  return rows
+    .filter((r) => !isExcluded(r.folder || '') && !isExcluded(r.path || ''))
+    .map((r) => ({
+      id: 'ms:' + r.mediaId,
+      uri: r.uri,
+      title: r.title || (r.path ? r.path.split('/').pop()!.replace(/\.[^.]+$/, '') : 'Unknown'),
+      artist: !r.artist || r.artist === '<unknown>' ? 'Unknown artist' : r.artist,
+      album: r.album || 'Unknown album',
+      albumId: r.albumId,
+      duration: r.duration,
+      folder: r.folder || 'Music',
+      dateAdded: r.dateAdded,
+      source: 'device' as const,
+    }));
 }
 
 async function walk(dir: string, out: string[], depth = 0) {
@@ -64,8 +72,10 @@ async function walk(dir: string, out: string[], depth = 0) {
   } catch {
     return;
   }
+  const excluded = (getSettings().excludedFolders ?? []).map((x) => x.toLowerCase().trim()).filter(Boolean);
   for (const n of names) {
     if (n.startsWith('.') || n === 'ruvo-data') continue;
+    if (excluded.some((ex) => n.toLowerCase().includes(ex))) continue;
     const p = dir + n;
     if (AUDIO_EXT.test(n)) out.push(p);
     else {
@@ -81,7 +91,7 @@ async function walk(dir: string, out: string[], depth = 0) {
  * and anything you drop into "On My iPhone > Ruvo" with the Files app or Finder.
  */
 async function scanIOS(): Promise<Track[]> {
-  await FileSystem.makeDirectoryAsync(IOS_MUSIC_DIR, { intermediates: true }).catch(() => {});
+  await FileSystem.makeDirectoryAsync(IOS_MUSIC_DIR, { intermediates: true }).catch(() => { });
   const root = FileSystem.documentDirectory!;
   const files: string[] = [];
   await walk(root, files);

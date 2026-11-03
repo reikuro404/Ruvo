@@ -87,17 +87,27 @@ export default function TrackMenuHost() {
                 navigate('Collection', { kind: 'artist', key: normalize(name), title: name });
               }}
             />
-            {track.source === 'download' && (
-              <Item
-                icon="create-outline"
-                label="Edit title & artist"
-                onPress={() =>
-                  prompt('Song title', track.title, (title) =>
-                    setTimeout(() => prompt('Artist', track.artist, (artist) => useLibrary.getState().updateTrackInfo(track.id, title, artist)), 350)
+            <Item
+              icon="create-outline"
+              label="Edit tags (title, artist, album)"
+              onPress={() =>
+                prompt('Song title', track.title, (title) =>
+                  setTimeout(
+                    () =>
+                      prompt('Artist', track.artist, (artist) =>
+                        setTimeout(
+                          () =>
+                            prompt('Album', track.album, (album) =>
+                              useLibrary.getState().updateTrackInfo(track.id, title, artist, album)
+                            ),
+                          350
+                        )
+                      ),
+                    350
                   )
-                }
-              />
-            )}
+                )
+              }
+            />
             <Item
               icon="trash-outline"
               color={t.danger}

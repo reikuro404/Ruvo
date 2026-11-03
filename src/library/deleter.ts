@@ -2,6 +2,7 @@ import { Alert, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { RuvoNative } from '../../modules/ruvo-native';
 import { useLibrary } from '../store/library';
+import { controller } from '../player/controller';
 
 export function deleteTracksWithPrompt(trackIds: string[], onDone?: () => void) {
   if (!trackIds.length) return;
@@ -28,6 +29,7 @@ export function deleteTracksWithPrompt(trackIds: string[], onDone?: () => void) 
 export async function executeDelete(trackIds: string[]) {
   const lib = useLibrary.getState();
   for (const id of trackIds) {
+    controller.onLibraryRemoved(id).catch(() => {});
     const t = lib.byId[id];
     if (t?.uri) {
       if (Platform.OS === 'android' && RuvoNative?.deleteAudio) {

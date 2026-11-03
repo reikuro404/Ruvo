@@ -20,6 +20,8 @@ export type Settings = {
   minDurationSec: number;
   shuffle: boolean;
   repeat: RepeatMode;
+  /** Folders ignored during scanning (e.g. WhatsApp, Voice Notes, etc.) */
+  excludedFolders: string[];
 };
 
 export const defaultSettings: Settings = {
@@ -35,6 +37,7 @@ export const defaultSettings: Settings = {
   minDurationSec: 30,
   shuffle: false,
   repeat: 'all',
+  excludedFolders: ['WhatsApp', 'Telegram', 'Recordings', 'Notifications', 'Ringtones'],
 };
 
 type S = Settings & {

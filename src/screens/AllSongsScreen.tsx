@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLibrary } from '../store/library';
 import { SearchBox, GradientButton, OutlineButton, Empty } from '../components/UI';
 import TrackList from '../components/TrackList';
+import MiniPlayer from '../components/MiniPlayer';
 import { useTheme } from '../theme';
 import { controller } from '../player/controller';
 import { normalize } from '../utils/format';
@@ -339,7 +340,7 @@ export default function AllSongsScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       {/* Top Navbar */}
       <View style={styles.navbar}>
         <Pressable hitSlop={10} onPress={() => nav.goBack()} style={styles.backBtn}>
@@ -364,6 +365,7 @@ export default function AllSongsScreen() {
           />
         }
       />
+      <MiniPlayer />
 
       {/* Sort Options Modal */}
       <Modal visible={sortModalVisible} transparent animationType="fade" onRequestClose={() => setSortModalVisible(false)}>

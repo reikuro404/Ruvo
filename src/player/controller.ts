@@ -23,6 +23,7 @@ export type PlayerUi = {
   round: number; // shuffle round number
   sleepAt: number | null; // epoch ms
   sleepEndOfTrack: boolean;
+  playbackRate: number; // 0.5 .. 2.0
 };
 
 export const usePlayerUi = create<PlayerUi>(() => ({
@@ -32,6 +33,7 @@ export const usePlayerUi = create<PlayerUi>(() => ({
   round: 0,
   sleepAt: null,
   sleepEndOfTrack: false,
+  playbackRate: 1.0,
 }));
 
 type Context = { ids: string[]; label: string; isAll?: boolean };
@@ -345,6 +347,14 @@ class Controller {
   // ---------- sleep timer ----------
   setSleep(minutes: number | null, endOfTrack = false) {
     usePlayerUi.setState({ sleepAt: minutes ? Date.now() + minutes * 60000 : null, sleepEndOfTrack: endOfTrack });
+  }
+
+  // ---------- playback speed ----------
+  async setPlaybackRate(rate: number) {
+    usePlayerUi.setState({ playbackRate: rate });
+    try {
+      await TrackPlayer.setRate(rate);
+    } catch {}
   }
 
   // ---------- persistence ----------

@@ -11,7 +11,7 @@ import { cleanYouTubeTitle, safeFileName } from '../utils/format';
 import { writeMp4Tags } from '../library/mp4';
 import { IOS_MUSIC_DIR } from '../library/scanner';
 import type { DownloadMeta, Track } from '../types';
-import { AudioStream, CLIENT_LABEL, DEVICE_CLIENTS, getAudioStream, searchYouTube, SearchResult } from './youtube';
+import { AudioStream, CLIENT_LABEL, DEVICE_CLIENTS, getAudioStream, searchYouTube, getPlaylistVideos, SearchResult } from './youtube';
 import { viaInvidious, viaPiped } from './mirrors';
 import { ytdlpAvailable, ytdlpDownload } from './ytdlp';
 import { serverBase, serverDownloadUrl, serverHeaders, serverSearch } from './server';
@@ -52,12 +52,38 @@ export async function search(q: string): Promise<{ results: SearchResult[]; via:
   }
 }
 
+export async function fetchPlaylistDetails(playlistId: string): Promise<{ title: string; videos: SearchResult[] }> {
+  return getPlaylistVideos(playlistId);
+}
+
 export function enqueue(r: SearchResult) {
   const exists = useDownloads.getState().jobs.find((j) => j.ytId === r.id && j.status !== 'error');
   if (exists) return;
   const { title, artist } = cleanYouTubeTitle(r.title, r.channel);
   useDownloads.setState((s) => ({
     jobs: [{ ytId: r.id, title, artist, thumb: r.thumbnail, status: 'queued' as const, progress: 0 }, ...s.jobs.filter((j) => j.ytId !== r.id)],
+  }));
+  pump();
+}
+
+export function enqueueMany(results: SearchResult[]) {
+  const currentJobs = useDownloads.getState().jobs;
+  const newJobs: Job[] = [];
+  for (const r of results) {
+    if (currentJobs.some((j) => j.ytId === r.id && j.status !== 'error')) continue;
+    const { title, artist } = cleanYouTubeTitle(r.title, r.channel);
+    newJobs.push({
+      ytId: r.id,
+      title,
+      artist,
+      thumb: r.thumbnail,
+      status: 'queued',
+      progress: 0,
+    });
+  }
+  if (!newJobs.length) return;
+  useDownloads.setState((s) => ({
+    jobs: [...newJobs, ...s.jobs.filter((j) => !newJobs.some((n) => n.ytId === j.ytId))],
   }));
   pump();
 }

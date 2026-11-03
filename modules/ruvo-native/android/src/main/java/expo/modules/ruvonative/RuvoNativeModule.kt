@@ -158,6 +158,8 @@ class RuvoNativeModule : Module() {
             put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
             put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Ruvo")
             put(MediaStore.Audio.Media.TITLE, title)
+            put(MediaStore.Audio.Media.ARTIST, artist)
+            put(MediaStore.Audio.Media.ALBUM, album)
             put(MediaStore.Audio.Media.IS_MUSIC, 1)
             put(MediaStore.Audio.Media.IS_PENDING, 1)
           }
@@ -195,14 +197,28 @@ class RuvoNativeModule : Module() {
         try {
           var deleted = false
           if (uriStr.startsWith("content://")) {
+            val uri = Uri.parse(uriStr)
+            var targetPath = path
+            if (targetPath.isNullOrBlank()) {
+              try {
+                context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)?.use { c ->
+                  if (c.moveToFirst()) targetPath = c.getString(0)
+                }
+              } catch (_: Throwable) {}
+            }
             try {
-              val uri = Uri.parse(uriStr)
               val count = context.contentResolver.delete(uri, null, null)
               if (count > 0) deleted = true
             } catch (_: Throwable) {}
-          }
-          if (!deleted && path != null && path.isNotBlank()) {
-            val f = File(path.removePrefix("file://"))
+            if (!deleted && !targetPath.isNullOrBlank()) {
+              val f = File(targetPath.removePrefix("file://"))
+              if (f.exists()) {
+                deleted = f.delete()
+                MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath), null, null)
+              }
+            }
+          } else {
+            val f = File(uriStr.removePrefix("file://"))
             if (f.exists()) {
               deleted = f.delete()
               MediaScannerConnection.scanFile(context, arrayOf(f.absolutePath), null, null)

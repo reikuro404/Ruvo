@@ -7,6 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { useSettings } from '../store/settings';
 import { getEqInfo, presetLevels, eqAvailable } from '../player/eq';
+import { controller } from '../player/controller';
+import { useLibrary } from '../store/library';
+import { GradientButton } from '../components/UI';
+import MiniPlayer from '../components/MiniPlayer';
 import type { EqInfo } from '../../modules/ruvo-native';
 
 function hz(n: number) {
@@ -34,7 +38,7 @@ export default function EqualizerScreen() {
   const max = info?.maxLevel ?? 1500;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <View style={styles.bar}>
         <Pressable hitSlop={10} onPress={() => nav.goBack()}>
           <Ionicons name="chevron-back" size={26} color={t.text} />
@@ -45,7 +49,22 @@ export default function EqualizerScreen() {
       {!eqAvailable ? (
         <Text style={{ color: t.sub, margin: 20 }}>The equalizer is available on Android. iPhone's audio player does not allow apps to add an equalizer.</Text>
       ) : !info ? (
-        <Text style={{ color: t.sub, margin: 20 }}>{err || 'Start a song first, then open the equalizer.'}</Text>
+        <View style={{ alignItems: 'center', padding: 24, marginTop: 40 }}>
+          <Ionicons name="musical-notes-outline" size={48} color={t.sub} />
+          <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', marginTop: 14, textAlign: 'center' }}>
+            {err || 'Start playing a song to activate the equalizer.'}
+          </Text>
+          <GradientButton
+            small
+            label="Shuffle all music"
+            icon="shuffle"
+            onPress={() => {
+              const songs = useLibrary.getState().songs;
+              if (songs.length) controller.playList(songs.map((x) => x.id), undefined, { label: 'All songs', shuffle: true });
+            }}
+            style={{ marginTop: 20 }}
+          />
+        </View>
       ) : !info.supported ? (
         <Text style={{ color: t.sub, margin: 20 }}>This phone does not offer an equalizer to apps.</Text>
       ) : (
@@ -115,6 +134,7 @@ export default function EqualizerScreen() {
           <Text style={{ color: t.faint, marginTop: 24, fontSize: 12 }}>Uses Android's built-in audio effects, attached to Ruvo's player.</Text>
         </ScrollView>
       )}
+      <MiniPlayer />
     </View>
   );
 }

@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator, Keyboard } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen, Title, SearchBox, Empty } from '../components/UI';
+import { Screen, Title, SearchBox, Empty, GradientButton } from '../components/UI';
 import { useTheme } from '../theme';
-import { enqueue, search, useDownloads, clearFinished, Job } from '../download/manager';
+import { enqueue, enqueueMany, fetchPlaylistDetails, search, useDownloads, clearFinished, Job } from '../download/manager';
 import type { SearchResult } from '../download/youtube';
 import { formatTime } from '../utils/format';
 import { useSettings } from '../store/settings';
@@ -66,6 +66,7 @@ export default function DownloadScreen() {
   const t = useTheme();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [playlistInfo, setPlaylistInfo] = useState<{ title: string; count: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [via, setVia] = useState<'device' | 'server' | ''>('');
@@ -78,8 +79,52 @@ export default function DownloadScreen() {
     const trimmed = q.trim();
     if (!trimmed) {
       setResults([]);
+      setPlaylistInfo(null);
       setErr('');
       setBusy(false);
+      return;
+    }
+
+    // Check if user pasted a YouTube Playlist URL
+    const plMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
+    if (plMatch) {
+      const plId = plMatch[1];
+      const currentReq = ++reqIdRef.current;
+      setBusy(true);
+      setErr('');
+      fetchPlaylistDetails(plId)
+        .then((pl) => {
+          if (reqIdRef.current === currentReq) {
+            setPlaylistInfo({ title: pl.title, count: pl.videos.length });
+            setResults(pl.videos);
+          }
+        })
+        .catch((e) => {
+          if (reqIdRef.current === currentReq) {
+            setErr('Could not load playlist: ' + String(e?.message ?? e).slice(0, 100));
+          }
+        })
+        .finally(() => {
+          if (reqIdRef.current === currentReq) setBusy(false);
+        });
+      return;
+    }
+
+    // Check if user pasted a direct YouTube Video URL
+    const ytMatch = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|(?:embed|v)\/))([a-zA-Z0-9_-]{11})/i);
+    if (ytMatch) {
+      const vidId = ytMatch[1];
+      enqueue({
+        id: vidId,
+        title: 'Downloading YouTube Audio',
+        channel: 'YouTube',
+        duration: 0,
+        durationText: '',
+        thumbnail: `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
+      });
+      setQ('');
+      setResults([]);
+      setPlaylistInfo(null);
       return;
     }
 
@@ -90,6 +135,7 @@ export default function DownloadScreen() {
     const currentReq = ++reqIdRef.current;
     setBusy(true);
     setErr('');
+    setPlaylistInfo(null);
 
     const timer = setTimeout(async () => {
       try {
@@ -97,11 +143,11 @@ export default function DownloadScreen() {
         if (reqIdRef.current === currentReq) {
           setResults(r.results);
           setVia(r.via);
-          if (!r.results.length) setErr('No results. Try different words.');
+          if (!r.results.length) setErr('No results found. Try different keywords.');
         }
       } catch (e: any) {
         if (reqIdRef.current === currentReq) {
-          setErr(String(e?.message ?? e).slice(0, 220));
+          setErr(String(e?.message ?? e).slice(0, 180));
           setResults([]);
         }
       } finally {
@@ -109,7 +155,7 @@ export default function DownloadScreen() {
           setBusy(false);
         }
       }
-    }, 450);
+    }, 500);
 
     return () => clearTimeout(timer);
   }, [q]);
@@ -118,19 +164,60 @@ export default function DownloadScreen() {
     const trimmed = q.trim();
     if (!trimmed) return;
     Keyboard.dismiss();
+
+    const plMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
+    if (plMatch) {
+      const plId = plMatch[1];
+      const currentReq = ++reqIdRef.current;
+      setBusy(true);
+      setErr('');
+      try {
+        const pl = await fetchPlaylistDetails(plId);
+        if (reqIdRef.current === currentReq) {
+          setPlaylistInfo({ title: pl.title, count: pl.videos.length });
+          setResults(pl.videos);
+        }
+      } catch (e: any) {
+        if (reqIdRef.current === currentReq) {
+          setErr('Could not load playlist: ' + String(e?.message ?? e).slice(0, 100));
+        }
+      } finally {
+        if (reqIdRef.current === currentReq) setBusy(false);
+      }
+      return;
+    }
+
+    const ytMatch = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|(?:embed|v)\/))([a-zA-Z0-9_-]{11})/i);
+    if (ytMatch) {
+      const vidId = ytMatch[1];
+      enqueue({
+        id: vidId,
+        title: 'Downloading YouTube Audio',
+        channel: 'YouTube',
+        duration: 0,
+        durationText: '',
+        thumbnail: `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
+      });
+      setQ('');
+      setResults([]);
+      setPlaylistInfo(null);
+      return;
+    }
+
     const currentReq = ++reqIdRef.current;
     setBusy(true);
     setErr('');
+    setPlaylistInfo(null);
     try {
       const r = await search(trimmed);
       if (reqIdRef.current === currentReq) {
         setResults(r.results);
         setVia(r.via);
-        if (!r.results.length) setErr('No results. Try different words.');
+        if (!r.results.length) setErr('No results found. Try different keywords.');
       }
     } catch (e: any) {
       if (reqIdRef.current === currentReq) {
-        setErr(String(e?.message ?? e).slice(0, 220));
+        setErr(String(e?.message ?? e).slice(0, 180));
         setResults([]);
       }
     } finally {
@@ -179,9 +266,24 @@ export default function DownloadScreen() {
             )}
             {busy && results.length === 0 && <ActivityIndicator color={t.accent2} style={{ marginTop: 28 }} />}
             {!!err && <Text style={{ color: t.danger, margin: 18 }}>{err}</Text>}
+            {playlistInfo && results.length > 0 && (
+              <View style={[styles.playlistCard, { backgroundColor: t.card, borderColor: t.border }]}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={{ color: t.accent2, fontWeight: '800', fontSize: 11, letterSpacing: 1 }}>PLAYLIST DETECTED</Text>
+                  <Text numberOfLines={1} style={{ color: t.text, fontWeight: '700', fontSize: 16, marginTop: 2 }}>{playlistInfo.title}</Text>
+                  <Text style={{ color: t.sub, fontSize: 12, marginTop: 1 }}>{playlistInfo.count} songs available</Text>
+                </View>
+                <GradientButton
+                  small
+                  label="Download All"
+                  icon="cloud-download"
+                  onPress={() => enqueueMany(results)}
+                />
+              </View>
+            )}
             {results.length > 0 && (
               <Text style={{ color: t.sub, marginHorizontal: 16, marginTop: 16, marginBottom: 6, fontWeight: '700' }}>
-                Results {via === 'server' ? '(from your server)' : ''}
+                {playlistInfo ? 'Playlist Tracks' : `Results ${via === 'server' ? '(from your server)' : ''}`}
               </Text>
             )}
           </View>
@@ -231,6 +333,7 @@ const styles = StyleSheet.create({
   thumb: { width: 96, height: 54, borderRadius: 8, backgroundColor: '#222' },
   dlBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   jobsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 8 },
+  playlistCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 16, marginTop: 12, marginBottom: 6, padding: 14, borderRadius: 16, borderWidth: 1 },
   job: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 8, padding: 8, borderRadius: 14, borderWidth: 1 },
   jobThumb: { width: 54, height: 54, borderRadius: 8, backgroundColor: '#222' },
   bar: { height: 3, borderRadius: 2, marginTop: 5, overflow: 'hidden' },
