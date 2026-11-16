@@ -1,4 +1,10 @@
-# Ruvo — personal music player (Android + iPhone)
+# Ruvo — Personal Music Player (Android + iPhone)
+
+> **Made By [Reikuro404](https://github.com/reikuro404)**  
+> GitHub: [https://github.com/reikuro404](https://github.com/reikuro404)
+
+[![Made By Reikuro404](https://img.shields.io/badge/Made%20By-Reikuro404-blue?style=for-the-badge&logo=github)](https://github.com/reikuro404)
+[![GitHub](https://img.shields.io/badge/GitHub-reikuro404-181717?style=for-the-badge&logo=github)](https://github.com/reikuro404)
 
 Ruvo is a React Native (Expo SDK 54, TypeScript) music player built for personal sideloading.
 Its headline feature is **true shuffle**: every song plays exactly once, in a cryptographically random order, before anything repeats, and a new round never starts with the song that just finished.
@@ -106,3 +112,11 @@ Downloaded files go to `Music/Ruvo` on Android (visible to other apps, kept if R
 - `patches/react-native-track-player+4.1.2.patch`: Kotlin build fix for RN 0.81 and exposes the audio session id for the equalizer.
 - `src/download/*`: on-device YouTube + server client + download queue. `src/lyrics/*`: LRCLIB + LRC parser.
 - `server/`: the optional download server.
+
+---
+
+## 👨‍💻 Author & Credits
+
+**Made By [Reikuro404](https://github.com/reikuro404)**
+- **GitHub**: [https://github.com/reikuro404](https://github.com/reikuro404)
+- **Profile**: [@reikuro404](https://github.com/reikuro404)

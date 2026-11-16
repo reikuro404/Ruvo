@@ -1,6 +1,8 @@
 {
   "name": "ruvo",
   "version": "1.0.0",
+  "author": "Reikuro404",
+  "homepage": "https://github.com/reikuro404",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

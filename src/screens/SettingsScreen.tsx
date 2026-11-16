@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, Platform, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, Platform, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '../components/JsSlider';
 import * as DocumentPicker from 'expo-document-picker';
@@ -231,6 +231,14 @@ export default function SettingsScreen() {
         </Card>
 
         <Card title="About">
+          <Row
+            icon="code-slash-outline"
+            title="Made By Reikuro404"
+            sub="github.com/reikuro404 · Tap to visit profile"
+            onPress={() => {
+              Linking.openURL('https://github.com/reikuro404').catch(() => {});
+            }}
+          />
           <Row icon="information-circle-outline" title={`Ruvo ${Constants.expoConfig?.version ?? ''}`} sub="Personal music player · lyrics by lrclib.net" />
         </Card>
       </ScrollView>
