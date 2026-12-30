@@ -14,6 +14,7 @@ import { updateYtdlp } from './src/download/ytdlp';
 import MiniPlayer from './src/components/MiniPlayer';
 import TrackMenuHost from './src/components/TrackMenu';
 import PromptHost from './src/components/Prompt';
+import OnboardingHost from './src/components/OnboardingHost';
 import HomeScreen from './src/screens/HomeScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
 import PlaylistsScreen from './src/screens/PlaylistsScreen';
@@ -114,6 +115,7 @@ export default function App() {
       </NavigationContainer>
       <TrackMenuHost />
       <PromptHost />
+      <OnboardingHost />
     </SafeAreaProvider>
   );
 }

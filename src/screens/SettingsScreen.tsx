@@ -6,6 +6,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import Constants from 'expo-constants';
 import { prompt } from '../components/Prompt';
+import { openTermsViewer, startTutorial } from '../components/OnboardingHost';
 import { importPlaylistM3U } from '../library/m3u';
 import { RuvoNative } from '../../modules/ruvo-native';
 import { Screen, Title, Chips } from '../components/UI';
@@ -231,6 +232,8 @@ export default function SettingsScreen() {
         </Card>
 
         <Card title="About">
+          <Row icon="walk-outline" title="Replay Tutorial" sub="Interactive walkthrough of Ruvo features" onPress={startTutorial} />
+          <Row icon="shield-checkmark-outline" title="Terms & Privacy" sub="Usage terms, zero-tracking policy & disclaimer" onPress={openTermsViewer} />
           <Row
             icon="code-slash-outline"
             title="Made By Reikuro404"
