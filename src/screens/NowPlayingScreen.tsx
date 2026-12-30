@@ -14,6 +14,7 @@ import { useLibrary } from '../store/library';
 import { formatTime } from '../utils/format';
 import { fetchLyrics, Lyrics } from '../lyrics/lrclib';
 import { activeLine } from '../lyrics/lrc';
+import { hasNonLatinLyrics, transliterateToEnglish } from '../lyrics/transliterate';
 import { eqAvailable } from '../player/eq';
 import { useTheme } from '../theme';
 
@@ -53,8 +54,15 @@ function usePalette(uri: string | null) {
 function LyricsView({ lyrics, loading, error, onRetry }: { lyrics: Lyrics | null; loading: boolean; error: string; onRetry: () => void }) {
   const { position } = useProgress(250);
   const ref = useRef<ScrollView>(null);
+  const [romanize, setRomanize] = useState(true);
   const lines = lyrics?.synced;
   const idx = lines ? activeLine(lines, position) : -1;
+
+  const hasNonLatin = useMemo(() => {
+    if (!lyrics) return false;
+    if (lyrics.synced?.some((l) => hasNonLatinLyrics(l.text))) return true;
+    return hasNonLatinLyrics(lyrics.plain ?? '');
+  }, [lyrics]);
 
   useEffect(() => {
     if (idx >= 0) {
@@ -75,31 +83,58 @@ function LyricsView({ lyrics, loading, error, onRetry }: { lyrics: Lyrics | null
   }
   if (lyrics.instrumental) return <Text style={styles.lyricInfo}>♪ Instrumental ♪</Text>;
 
+  const showText = (s: string) => (hasNonLatin && romanize ? transliterateToEnglish(s) : s);
+
   return (
-    <ScrollView ref={ref} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 40, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
-      {lines
-        ? lines.map((l, i) => (
-            <Pressable key={i} onPress={() => TrackPlayer.seekTo(l.time)} style={{ paddingVertical: 8, paddingHorizontal: 8 }}>
-              <Text
-                style={[
-                  styles.lyric,
-                  {
-                    opacity: i === idx ? 1 : 0.42,
-                    fontSize: i === idx ? 21 : 16,
-                    color: i === idx ? '#22D3EE' : '#ffffff',
-                    fontWeight: i === idx ? '800' : '600',
-                  },
-                ]}
-              >
-                {l.text || '♪'}
-              </Text>
-            </Pressable>
-          ))
-        : <Text style={[styles.lyric, { lineHeight: 32, fontSize: 16, opacity: 0.9, textAlign: 'center' }]}>{lyrics.plain}</Text>}
-      <Text style={{ color: '#ffffff66', fontSize: 11, textAlign: 'center', marginTop: 30, marginBottom: 20 }}>
-        {lyrics.source === 'local' ? 'Local synchronized lyrics (.lrc)' : 'Lyrics from lrclib.net'}
-      </Text>
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      {hasNonLatin && (
+        <View style={{ alignItems: 'center', marginBottom: 6 }}>
+          <Pressable
+            onPress={() => setRomanize((v) => !v)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 16,
+              backgroundColor: romanize ? '#22D3EE33' : '#ffffff1a',
+              borderWidth: 1,
+              borderColor: romanize ? '#22D3EE' : '#ffffff33',
+            }}
+          >
+            <Ionicons name="language" size={14} color={romanize ? '#22D3EE' : '#fff'} />
+            <Text style={{ color: romanize ? '#22D3EE' : '#fff', fontSize: 12, fontWeight: '700' }}>
+              {romanize ? 'English Letters (ABC)' : 'Original Script'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+      <ScrollView ref={ref} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 32, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
+        {lines
+          ? lines.map((l, i) => (
+              <Pressable key={i} onPress={() => TrackPlayer.seekTo(l.time)} style={{ paddingVertical: 8, paddingHorizontal: 8 }}>
+                <Text
+                  style={[
+                    styles.lyric,
+                    {
+                      opacity: i === idx ? 1 : 0.42,
+                      fontSize: i === idx ? 21 : 16,
+                      color: i === idx ? '#22D3EE' : '#ffffff',
+                      fontWeight: i === idx ? '800' : '600',
+                    },
+                  ]}
+                >
+                  {showText(l.text) || '♪'}
+                </Text>
+              </Pressable>
+            ))
+          : <Text style={[styles.lyric, { lineHeight: 32, fontSize: 16, opacity: 0.9, textAlign: 'center' }]}>{showText(lyrics.plain ?? '')}</Text>}
+        <Text style={{ color: '#ffffff66', fontSize: 11, textAlign: 'center', marginTop: 30, marginBottom: 20 }}>
+          {lyrics.source === 'local' ? 'Local synchronized lyrics (.lrc)' : 'Lyrics from lrclib.net'}
+        </Text>
+      </ScrollView>
+    </View>
   );
 }
 
