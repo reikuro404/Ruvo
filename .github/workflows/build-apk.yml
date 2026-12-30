@@ -32,6 +32,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Configure Release Signing
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.gradle
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > ~/.gradle/ruvo-release.p12
+            cat >> ~/.gradle/gradle.properties <<EOF
+          RUVO_STORE_FILE=${HOME}/.gradle/ruvo-release.p12
+          RUVO_STORE_PASSWORD=${SIGNING_STORE_PASSWORD}
+          RUVO_KEY_ALIAS=${SIGNING_KEY_ALIAS}
+          RUVO_KEY_PASSWORD=${SIGNING_KEY_PASSWORD}
+          EOF
+          fi
+
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --clean
 
