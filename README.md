@@ -9,6 +9,10 @@
 Ruvo is a React Native (Expo SDK 54, TypeScript) music player built for personal sideloading.
 Its headline feature is **true shuffle**: every song plays exactly once, in a cryptographically random order, before anything repeats, and a new round never starts with the song that just finished.
 
+## Download & Install
+- **Android (APK):** Download the latest `.apk` from [GitHub Releases](https://github.com/reikuro404/Ruvo/releases/latest), open it on your Android phone, and allow "Install unknown apps" if prompted.
+- **iPhone (iOS):** Apple requires apps to be signed with an Apple ID—see [Build — iPhone](#build--iphone) below to sideload with AltStore, Sideloadly, or Xcode.
+
 ## Features
 - Player: play/pause, next/previous, seek, repeat all / one / off, background playback, lock-screen + notification controls, headphone & Bluetooth buttons (react-native-track-player).
 - True shuffle (`src/player/shuffle.ts`, tests in `__tests__/shuffle.test.ts`): Fisher–Yates with OS secure randomness; per-round no-repeat; no back-to-back across rounds; songs added mid-round are inserted at random into the unplayed part; removing songs never causes a repeat; turning shuffle on mid-song keeps the current song as "played".
