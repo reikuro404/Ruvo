@@ -7,11 +7,11 @@ import { lib } from '../store/library';
 import { getSettings } from '../store/settings';
 import { controller } from '../player/controller';
 import { base64ToBytes, bytesToBase64 } from '../utils/base64';
-import { cleanYouTubeTitle, safeFileName } from '../utils/format';
+import { cleanYouTubeTitle, normalize, safeFileName } from '../utils/format';
 import { writeMp4Tags } from '../library/mp4';
 import { IOS_MUSIC_DIR } from '../library/scanner';
 import type { DownloadMeta, Track } from '../types';
-import { AudioStream, CLIENT_LABEL, DEVICE_CLIENTS, getAudioStream, searchYouTube, getPlaylistVideos, SearchResult } from './youtube';
+import { AudioStream, CLIENT_LABEL, DEVICE_CLIENTS, getAudioStream, searchYouTube, searchArtistCatalog, getPlaylistVideos, SearchResult } from './youtube';
 import { viaInvidious, viaPiped } from './mirrors';
 import { ytdlpAvailable, ytdlpDownload } from './ytdlp';
 import { serverBase, serverDownloadUrl, serverHeaders, serverSearch } from './server';
@@ -27,6 +27,7 @@ export type Job = {
   error?: string;
   via?: 'device' | 'server';
   trackId?: string;
+  targetPlaylistId?: string;
 };
 
 type DState = { jobs: Job[] };
@@ -52,25 +53,100 @@ export async function search(q: string): Promise<{ results: SearchResult[]; via:
   }
 }
 
+export async function searchArtist(artist: string): Promise<{ results: SearchResult[]; via: 'device' | 'server' }> {
+  const mode = getSettings().downloadMode;
+  if (mode === 'server') return { results: await serverSearch(`${artist} songs`), via: 'server' };
+  try {
+    return { results: await searchArtistCatalog(artist), via: 'device' };
+  } catch (e) {
+    if (mode === 'auto' && serverBase()) return { results: await serverSearch(`${artist} songs`), via: 'server' };
+    throw e;
+  }
+}
+
+export function findMatchingLibraryTrack(r: SearchResult, songs: Track[]): Track | undefined {
+  const byYt = songs.find((s) => s.ytId === r.id);
+  if (byYt) return byYt;
+  const guess = cleanYouTubeTitle(r.title, r.channel);
+  const nt = normalize(guess.title);
+  const na = normalize(guess.artist);
+  if (!nt) return undefined;
+  return songs.find((s) => {
+    const st = normalize(s.title);
+    const sa = normalize(s.artist);
+    return st === nt && (!na || na === 'unknown artist' || sa === na || sa.includes(na) || na.includes(sa));
+  });
+}
+
+/** Resolve a direct streaming URL for live online preview without downloading the file. */
+export async function resolvePreviewStream(ytId: string): Promise<{ url: string; headers?: Record<string, string> }> {
+  const mode = getSettings().downloadMode;
+  if (mode === 'server' && serverBase()) {
+    return { url: serverDownloadUrl(ytId, 'Preview', 'Ruvo', ALBUM), headers: serverHeaders() };
+  }
+  for (const c of DEVICE_CLIENTS) {
+    try {
+      const s = await getAudioStream(ytId, c);
+      return { url: s.url, headers: s.userAgent ? { 'User-Agent': s.userAgent } : undefined };
+    } catch {}
+  }
+  if (serverBase()) {
+    return { url: serverDownloadUrl(ytId, 'Preview', 'Ruvo', ALBUM), headers: serverHeaders() };
+  }
+  throw new Error('Could not load live preview stream.');
+}
+
 export async function fetchPlaylistDetails(playlistId: string): Promise<{ title: string; videos: SearchResult[] }> {
   return getPlaylistVideos(playlistId);
 }
 
-export function enqueue(r: SearchResult) {
+export function enqueue(r: SearchResult, targetPlaylistId?: string) {
   const exists = useDownloads.getState().jobs.find((j) => j.ytId === r.id && j.status !== 'error');
-  if (exists) return;
+  if (exists) {
+    if (targetPlaylistId && exists.trackId) {
+      lib().addToPlaylist(targetPlaylistId, [exists.trackId]);
+    } else if (targetPlaylistId) {
+      patch(r.id, { targetPlaylistId });
+    }
+    return;
+  }
   const { title, artist } = cleanYouTubeTitle(r.title, r.channel);
   useDownloads.setState((s) => ({
-    jobs: [{ ytId: r.id, title, artist, thumb: r.thumbnail, status: 'queued' as const, progress: 0 }, ...s.jobs.filter((j) => j.ytId !== r.id)],
+    jobs: [
+      { ytId: r.id, title, artist, thumb: r.thumbnail, status: 'queued' as const, progress: 0, targetPlaylistId },
+      ...s.jobs.filter((j) => j.ytId !== r.id),
+    ],
   }));
   pump();
 }
 
-export function enqueueMany(results: SearchResult[]) {
+export function enqueueMany(results: SearchResult[], targetPlaylistId?: string) {
+  const songs = lib().songs;
+  const alreadyInLib: string[] = [];
+  const toQueue: SearchResult[] = [];
+  for (const r of results) {
+    if (targetPlaylistId) {
+      const match = findMatchingLibraryTrack(r, songs);
+      if (match) {
+        alreadyInLib.push(match.id);
+        continue;
+      }
+    }
+    toQueue.push(r);
+  }
+  if (targetPlaylistId && alreadyInLib.length) {
+    lib().addToPlaylist(targetPlaylistId, alreadyInLib);
+  }
+
   const currentJobs = useDownloads.getState().jobs;
   const newJobs: Job[] = [];
-  for (const r of results) {
-    if (currentJobs.some((j) => j.ytId === r.id && j.status !== 'error')) continue;
+  for (const r of toQueue) {
+    const existing = currentJobs.find((j) => j.ytId === r.id && j.status !== 'error');
+    if (existing) {
+      if (targetPlaylistId && existing.trackId) lib().addToPlaylist(targetPlaylistId, [existing.trackId]);
+      else if (targetPlaylistId) patch(r.id, { targetPlaylistId });
+      continue;
+    }
     const { title, artist } = cleanYouTubeTitle(r.title, r.channel);
     newJobs.push({
       ytId: r.id,
@@ -79,6 +155,7 @@ export function enqueueMany(results: SearchResult[]) {
       thumb: r.thumbnail,
       status: 'queued',
       progress: 0,
+      targetPlaylistId,
     });
   }
   if (!newJobs.length) return;
@@ -96,19 +173,22 @@ export function clearFinished() {
   useDownloads.setState((s) => ({ jobs: s.jobs.filter((j) => j.status !== 'done' && j.status !== 'error') }));
 }
 
-let busy = false;
-async function pump() {
-  if (busy) return;
-  const job = useDownloads.getState().jobs.find((j) => j.status === 'queued');
-  if (!job) return;
-  busy = true;
-  try {
-    await run(job);
-  } catch (e: any) {
-    patch(job.ytId, { status: 'error', error: friendly(e) });
-  } finally {
-    busy = false;
-    pump();
+const MAX_CONCURRENT = 4;
+let activeWorkers = 0;
+function pump() {
+  while (activeWorkers < MAX_CONCURRENT) {
+    const job = useDownloads.getState().jobs.find((j) => j.status === 'queued');
+    if (!job) break;
+    activeWorkers++;
+    patch(job.ytId, { status: 'finding', progress: 0 });
+    run(job)
+      .catch((e: any) => {
+        patch(job.ytId, { status: 'error', error: friendly(e) });
+      })
+      .finally(() => {
+        activeWorkers--;
+        pump();
+      });
   }
 }
 
@@ -421,6 +501,9 @@ async function run(job: Job) {
   }
   const meta: DownloadMeta = { ytId: j.ytId, title: j.title, artist: j.artist, album: ALBUM, artwork: cover?.path ?? null, duration: 0, at: Date.now() };
   lib().addTrack(track, meta);
+  if (j.targetPlaylistId) {
+    lib().addToPlaylist(j.targetPlaylistId, [track.id]);
+  }
   patch(job.ytId, { status: 'done', trackId: track.id, via });
   controller.onLibraryAdded([track.id]);
 }

@@ -9,10 +9,8 @@ import { useTheme } from '../theme';
 import { controller, currentTrackFromTP } from '../player/controller';
 import { navigate } from '../navigation';
 
-export default function MiniPlayer() {
+function MiniProgress({ trackDuration }: { trackDuration?: number }) {
   const t = useTheme();
-  const active = useActiveTrack();
-  const { playing } = useIsPlaying();
   const { position, duration: playerDuration } = useProgress(500);
   const [pending, setPending] = useState<PendingSeek | null>(null);
   useEffect(() => {
@@ -24,9 +22,37 @@ export default function MiniPlayer() {
     const id = setTimeout(() => setPending(null), SEEK_HOLD_MS);
     return () => clearTimeout(id);
   }, [position, pending]);
+
+  const duration = effectiveDuration(playerDuration, trackDuration);
+  return (
+    <JsSlider
+      accessibilityLabel="Seek"
+      style={styles.seek}
+      touchHeight={16}
+      trackAlign="bottom"
+      trackHeight={2}
+      activeTrackHeight={4}
+      thumbSize={0}
+      minimumValue={0}
+      maximumValue={duration > 0 ? duration : 1}
+      disabled={!(duration > 0)}
+      value={Math.min(shownPosition(position, pending, Date.now()), duration > 0 ? duration : 0)}
+      minimumTrackTintColor={t.accent2}
+      maximumTrackTintColor={t.border}
+      onSlidingComplete={(v) => {
+        setPending({ target: v, at: Date.now() });
+        TrackPlayer.seekTo(v).catch(() => setPending(null));
+      }}
+    />
+  );
+}
+
+export default function MiniPlayer() {
+  const t = useTheme();
+  const active = useActiveTrack();
+  const { playing } = useIsPlaying();
   if (!active) return null;
   const track = currentTrackFromTP(active);
-  const duration = effectiveDuration(playerDuration, track?.duration || (active.duration as number | undefined));
   return (
     <Pressable onPress={() => navigate('NowPlaying')} style={[styles.wrap, { backgroundColor: t.card, borderColor: t.border }]}>
       <View style={styles.row}>
@@ -47,25 +73,7 @@ export default function MiniPlayer() {
         </Pressable>
       </View>
       {/* thin progress line; the strip just above it is touchable: tap or drag to seek */}
-      <JsSlider
-        accessibilityLabel="Seek"
-        style={styles.seek}
-        touchHeight={16}
-        trackAlign="bottom"
-        trackHeight={2}
-        activeTrackHeight={4}
-        thumbSize={0}
-        minimumValue={0}
-        maximumValue={duration > 0 ? duration : 1}
-        disabled={!(duration > 0)}
-        value={Math.min(shownPosition(position, pending, Date.now()), duration > 0 ? duration : 0)}
-        minimumTrackTintColor={t.accent2}
-        maximumTrackTintColor={t.border}
-        onSlidingComplete={(v) => {
-          setPending({ target: v, at: Date.now() });
-          TrackPlayer.seekTo(v).catch(() => setPending(null));
-        }}
-      />
+      <MiniProgress trackDuration={track?.duration || (active.duration as number | undefined)} />
     </Pressable>
   );
 }

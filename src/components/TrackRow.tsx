@@ -1,12 +1,12 @@
 import React, { memo } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useActiveTrack } from 'react-native-track-player';
 import type { Track } from '../types';
 import Artwork from './Artwork';
 import { useTheme } from '../theme';
 import { formatTime } from '../utils/format';
 import { openTrackMenu } from './TrackMenu';
+import { usePlayerUi } from '../player/controller';
 
 export const ROW_HEIGHT = 64;
 
@@ -28,8 +28,7 @@ function TrackRow({
   selected?: boolean;
 }) {
   const t = useTheme();
-  const active = useActiveTrack() as any;
-  const isCurrent = active?.trackId === track.id;
+  const isCurrent = usePlayerUi((s) => s.activeTrackId === track.id);
   const handleLongPress = onLongPress ?? (() => openTrackMenu(track));
 
   return (

@@ -17,6 +17,8 @@ import { readJSON, writeJSON } from '../store/persist';
 import type { RepeatMode, Track } from '../types';
 
 export type PlayerUi = {
+  activeTrackId: string | null;
+  isPreview: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
   contextLabel: string;
@@ -27,6 +29,8 @@ export type PlayerUi = {
 };
 
 export const usePlayerUi = create<PlayerUi>(() => ({
+  activeTrackId: null,
+  isPreview: false,
   shuffle: false,
   repeat: 'all',
   contextLabel: '',
@@ -39,7 +43,7 @@ export const usePlayerUi = create<PlayerUi>(() => ({
 type Context = { ids: string[]; label: string; isAll?: boolean };
 
 /** Logs queue/round changes to the console (adb logcat). */
-const DEBUG_QUEUE = true;
+const DEBUG_QUEUE = __DEV__;
 
 class Controller {
   engine = new ShuffleEngine();
@@ -94,17 +98,18 @@ class Controller {
       if (!valid.length) return;
       this.context = { ids: valid, label: opts.label ?? '', isAll: opts.isAll };
       const shuffle = opts.shuffle ?? this.shuffle;
-      usePlayerUi.setState({ shuffle, contextLabel: this.context.label });
+      usePlayerUi.setState({ shuffle, contextLabel: this.context.label, isPreview: false });
       this.pending = null;
       const startId = index !== undefined ? ids[index] : undefined;
       if (shuffle) {
         this.engine.start(valid, startId && lib().byId[startId] ? startId : undefined);
-        usePlayerUi.setState({ round: this.engine.roundNumber });
+        usePlayerUi.setState({ round: this.engine.roundNumber, activeTrackId: this.engine.current });
         await TrackPlayer.setQueue(this.many(this.engine.round as string[]));
         await TrackPlayer.skip(0);
       } else {
         await TrackPlayer.setQueue(this.many(valid));
         const at = startId ? Math.max(0, valid.indexOf(startId)) : 0;
+        usePlayerUi.setState({ activeTrackId: valid[at] ?? null });
         await TrackPlayer.skip(at);
       }
       await this.applyRepeatToEngine();
@@ -185,10 +190,15 @@ class Controller {
   }
 
   /** Called by the playback service whenever the audio engine moves to another song. */
-  onActiveTrackChanged(index: number | undefined) {
+  onActiveTrackChanged(index: number | undefined, trackId?: string) {
     return this.serial(async () => {
-      if (__DEV__ || DEBUG_QUEUE) {
-        const a: any = await TrackPlayer.getActiveTrack();
+      const a: any = trackId ? { trackId } : await TrackPlayer.getActiveTrack();
+      const activeId = (a?.trackId as string | undefined) ?? null;
+      usePlayerUi.setState({ activeTrackId: activeId });
+
+      if (usePlayerUi.getState().isPreview) return;
+
+      if (DEBUG_QUEUE) {
         const q = await TrackPlayer.getQueue();
         console.log('[ruvo] active', index, a?.title, 'queue', q.length, 'round', this.engine.roundNumber, 'pos', this.engine.position, 'pending', !!this.pending);
       }
@@ -204,8 +214,42 @@ class Controller {
       } else {
         this.engine.setPosition(index);
       }
+
+      // Self-heal if TrackPlayer queue and ShuffleEngine ever drifted out of sync
+      if (activeId && this.engine.current !== activeId) {
+        const actualIdx = (this.engine.round as string[]).indexOf(activeId);
+        if (actualIdx !== -1) {
+          this.engine.setPosition(actualIdx);
+        } else if (this.context.ids.includes(activeId)) {
+          this.pending = null;
+          this.engine.start(this.context.ids, activeId);
+          usePlayerUi.setState({ round: this.engine.roundNumber });
+        }
+      }
+
       await this.maybeAppendNextRound();
       this.save();
+    });
+  }
+
+  /** Play an online preview stream without overwriting the user's saved library context. */
+  playPreview(item: { title: string; artist: string; url: string; artwork?: string; duration?: number; headers?: Record<string, string> }) {
+    return this.serial(async () => {
+      this.pending = null;
+      usePlayerUi.setState({ isPreview: true, activeTrackId: null, contextLabel: 'Online Preview' });
+      await TrackPlayer.setRepeatMode(TPRepeat.Off);
+      await TrackPlayer.setQueue([
+        {
+          url: item.url,
+          title: item.title,
+          artist: item.artist,
+          artwork: item.artwork,
+          duration: item.duration || undefined,
+          headers: item.headers,
+        } as TPTrack,
+      ]);
+      await TrackPlayer.skip(0);
+      await TrackPlayer.play();
     });
   }
 
@@ -261,15 +305,24 @@ class Controller {
         const queue = await TrackPlayer.getQueue();
         const id = (queue[index] as any)?.trackId;
         const cur = await TrackPlayer.getActiveTrackIndex();
-        if (id && cur !== undefined && index < this.engine.size && index > cur + 1) {
-          // move it to "next" so the songs between are not skipped (they stay unplayed)
-          this.engine.jumpTo(id);
-          this.engine.setPosition(cur);
-          await TrackPlayer.move(index, cur + 1);
-          await TrackPlayer.skip(cur + 1);
-          this.engine.setPosition(cur + 1);
-          await TrackPlayer.play();
-          return;
+        if (id && cur !== undefined && index < this.engine.size && index !== cur) {
+          if (index > cur + 1) {
+            // move it to "next" so the songs between are not skipped (they stay unplayed)
+            this.engine.jumpTo(id);
+            await TrackPlayer.move(index, cur + 1);
+            await TrackPlayer.skip(cur + 1);
+            this.engine.setPosition(cur + 1);
+            await TrackPlayer.play();
+            return;
+          } else if (index < cur) {
+            // replay an already-played song at the current slot without replaying songs in between
+            this.engine.jumpTo(id);
+            await TrackPlayer.move(index, cur);
+            await TrackPlayer.skip(cur);
+            this.engine.setPosition(cur);
+            await TrackPlayer.play();
+            return;
+          }
         }
       }
       await TrackPlayer.skip(index);
@@ -293,7 +346,8 @@ class Controller {
       if (!this.context.ids.includes(id)) this.context.ids.push(id);
       if (this.shuffle) {
         const old = this.engine.round.indexOf(id);
-        if (old !== -1 && old !== this.engine.position) await TrackPlayer.remove(old);
+        if (old === this.engine.position) return; // already playing right now
+        if (old !== -1) await TrackPlayer.remove(old);
         if (this.pending) await this.dropPending();
         this.engine.insertNext(id);
         await TrackPlayer.add(tp, this.engine.position + 1);
@@ -335,12 +389,14 @@ class Controller {
       this.context.ids = this.context.ids.filter((x) => x !== id);
       const queue = await TrackPlayer.getQueue();
       const cur = await TrackPlayer.getActiveTrackIndex();
-      if (this.shuffle) {
-        if (this.pending) await this.dropPending();
-        this.engine.remove(id);
-      }
       const idx = queue.findIndex((q: any) => q.trackId === id);
-      if (idx !== -1 && idx !== cur) await TrackPlayer.remove(idx);
+      if (idx !== -1 && idx !== cur) {
+        if (this.shuffle) {
+          if (this.pending) await this.dropPending();
+          this.engine.remove(id);
+        }
+        await TrackPlayer.remove(idx);
+      }
     });
   }
 
@@ -386,7 +442,7 @@ class Controller {
     await this.applyRepeatToEngine();
     if (!s || !s.trackId || !lib().byId[s.trackId]) return;
     this.context = { ...s.context, ids: (s.context?.ids ?? []).filter((id: string) => lib().byId[id]) };
-    usePlayerUi.setState({ contextLabel: this.context.label });
+    usePlayerUi.setState({ contextLabel: this.context.label, activeTrackId: s.trackId });
     if (this.shuffle && s.engine) {
       this.engine.restore({ ...s.engine, order: s.engine.order.filter((id: string) => lib().byId[id]) });
       const at = this.engine.round.indexOf(s.trackId);

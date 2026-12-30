@@ -50,7 +50,7 @@ function usePalette(uri: string | null) {
   return cols;
 }
 
-function LyricsView({ lyrics, loading, error }: { lyrics: Lyrics | null; loading: boolean; error: string }) {
+function LyricsView({ lyrics, loading, error, onRetry }: { lyrics: Lyrics | null; loading: boolean; error: string; onRetry: () => void }) {
   const { position } = useProgress(250);
   const ref = useRef<ScrollView>(null);
   const lines = lyrics?.synced;
@@ -63,8 +63,16 @@ function LyricsView({ lyrics, loading, error }: { lyrics: Lyrics | null; loading
   }, [idx]);
 
   if (loading) return <ActivityIndicator color="#22D3EE" size="large" style={{ marginTop: 60 }} />;
-  if (error) return <Text style={styles.lyricInfo}>{error}</Text>;
-  if (!lyrics) return <Text style={styles.lyricInfo}>No lyrics found for this song.</Text>;
+  if (error || !lyrics) {
+    return (
+      <View style={{ alignItems: 'center', marginTop: 60 }}>
+        <Text style={styles.lyricInfo}>{error || 'No lyrics found for this song.'}</Text>
+        <Pressable onPress={onRetry} style={{ marginTop: 16, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, backgroundColor: '#ffffff1a' }}>
+          <Text style={{ color: '#22D3EE', fontWeight: '700' }}>Retry</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (lyrics.instrumental) return <Text style={styles.lyricInfo}>♪ Instrumental ♪</Text>;
 
   return (
@@ -162,23 +170,76 @@ function SpeedSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   );
 }
 
+function SeekSection({ trackDuration, activeUrl }: { trackDuration?: number; activeUrl?: string }) {
+  const { position, duration: playerDuration } = useProgress(500);
+  const [seeking, setSeeking] = useState<number | null>(null);
+  const [pendingSeek, setPendingSeek] = useState<PendingSeek | null>(null);
+
+  useEffect(() => {
+    if (!pendingSeek) return;
+    if (seekSettled(position, pendingSeek, Date.now())) {
+      setPendingSeek(null);
+      return;
+    }
+    const id = setTimeout(() => setPendingSeek(null), SEEK_HOLD_MS);
+    return () => clearTimeout(id);
+  }, [position, pendingSeek]);
+
+  useEffect(() => {
+    setPendingSeek(null);
+    setSeeking(null);
+  }, [activeUrl]);
+
+  const duration = effectiveDuration(playerDuration, trackDuration);
+  const shown = seeking ?? Math.min(shownPosition(position, pendingSeek, Date.now()), duration > 0 ? duration : Infinity);
+
+  return (
+    <>
+      <JsSlider
+        testID="seekbar"
+        accessibilityLabel="Seek"
+        style={{ marginTop: 4, marginHorizontal: -8 }}
+        touchHeight={44}
+        trackHeight={4}
+        activeTrackHeight={6}
+        thumbSize={16}
+        minimumValue={0}
+        maximumValue={duration > 0 ? duration : 1}
+        disabled={!(duration > 0)}
+        value={shown}
+        minimumTrackTintColor="#ffffff"
+        maximumTrackTintColor="#ffffff44"
+        thumbTintColor="#ffffff"
+        onValueChange={(v) => setSeeking(v)}
+        onSlidingComplete={(v) => {
+          setPendingSeek({ target: v, at: Date.now() });
+          setSeeking(null);
+          TrackPlayer.seekTo(v).catch(() => setPendingSeek(null));
+        }}
+      />
+      <View style={styles.times}>
+        <Text style={styles.time}>{formatTime(shown)}</Text>
+        <Text style={styles.time}>-{formatTime(Math.max(0, duration - shown))}</Text>
+      </View>
+    </>
+  );
+}
+
 export default function NowPlayingScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const active = useActiveTrack();
   const track = currentTrackFromTP(active);
   const { playing } = useIsPlaying();
-  const { position, duration: playerDuration } = useProgress(500);
   const { shuffle, repeat, sleepAt, sleepEndOfTrack, contextLabel } = usePlayerUi();
   const fav = useLibrary((s) => (track ? s.favorites.includes(track.id) : false));
   const art = useArtwork(track);
   const [c1, c2] = usePalette(art);
-  const [seeking, setSeeking] = useState<number | null>(null);
-  const [pendingSeek, setPendingSeek] = useState<PendingSeek | null>(null);
   const [showLyrics, setShowLyrics] = useState(false);
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [lyLoading, setLyLoading] = useState(false);
   const [lyErr, setLyErr] = useState('');
+  const [lyTick, setLyTick] = useState(0);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const { playbackRate } = usePlayerUi();
@@ -203,35 +264,25 @@ export default function NowPlayingScreen() {
   );
 
   useEffect(() => {
-    if (!showLyrics || !track) return;
+    if (!showLyrics || !active) return;
     let alive = true;
     setLyLoading(true);
     setLyErr('');
     setLyrics(null);
-    fetchLyrics(track)
+    const target = track ?? {
+      title: active.title ?? '',
+      artist: active.artist ?? '',
+      duration: (active.duration as number) ?? 0,
+      uri: active.url ?? '',
+    };
+    fetchLyrics(target)
       .then((l) => alive && setLyrics(l))
       .catch((e) => alive && setLyErr('Could not load lyrics: ' + String(e?.message ?? e)))
       .finally(() => alive && setLyLoading(false));
     return () => {
       alive = false;
     };
-  }, [showLyrics, track?.id]);
-
-  // drop the "hold at the seek target" once the player has caught up
-  useEffect(() => {
-    if (!pendingSeek) return;
-    if (seekSettled(position, pendingSeek, Date.now())) {
-      setPendingSeek(null);
-      return;
-    }
-    const id = setTimeout(() => setPendingSeek(null), SEEK_HOLD_MS);
-    return () => clearTimeout(id);
-  }, [position, pendingSeek]);
-  // a new song starts from 0: forget any seek that was meant for the previous one
-  useEffect(() => {
-    setPendingSeek(null);
-    setSeeking(null);
-  }, [active?.url]);
+  }, [showLyrics, track?.id, active?.url, lyTick]);
 
   if (!active) {
     return (
@@ -245,9 +296,6 @@ export default function NowPlayingScreen() {
   }
 
   const artSize = Math.min(W - 64, 360);
-  // the player reports 0 until it knows the length; fall back to the length from the library/queue
-  const duration = effectiveDuration(playerDuration, track?.duration || (active.duration as number | undefined));
-  const shown = seeking ?? Math.min(shownPosition(position, pendingSeek, Date.now()), duration > 0 ? duration : Infinity);
   const repeatIcon = repeat === 'one' ? 'repeat-once' : 'repeat';
   return (
     <LinearGradient colors={[c1, c2, '#050508']} locations={[0, 0.55, 1]} style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }}>
@@ -269,7 +317,7 @@ export default function NowPlayingScreen() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} {...panResponder.panHandlers}>
         {showLyrics ? (
           <View style={{ flex: 1, width: '100%' }}>
-            <LyricsView lyrics={lyrics} loading={lyLoading} error={lyErr} />
+            <LyricsView lyrics={lyrics} loading={lyLoading} error={lyErr} onRetry={() => setLyTick((n) => n + 1)} />
           </View>
         ) : (
           <View style={styles.artShadow}>
@@ -295,32 +343,7 @@ export default function NowPlayingScreen() {
           )}
         </View>
 
-        <JsSlider
-          testID="seekbar"
-          accessibilityLabel="Seek"
-          style={{ marginTop: 4, marginHorizontal: -8 }}
-          touchHeight={44}
-          trackHeight={4}
-          activeTrackHeight={6}
-          thumbSize={16}
-          minimumValue={0}
-          maximumValue={duration > 0 ? duration : 1}
-          disabled={!(duration > 0)}
-          value={shown}
-          minimumTrackTintColor="#ffffff"
-          maximumTrackTintColor="#ffffff44"
-          thumbTintColor="#ffffff"
-          onValueChange={(v) => setSeeking(v)}
-          onSlidingComplete={(v) => {
-            setPendingSeek({ target: v, at: Date.now() });
-            setSeeking(null);
-            TrackPlayer.seekTo(v).catch(() => setPendingSeek(null));
-          }}
-        />
-        <View style={styles.times}>
-          <Text style={styles.time}>{formatTime(shown)}</Text>
-          <Text style={styles.time}>-{formatTime(Math.max(0, duration - shown))}</Text>
-        </View>
+        <SeekSection trackDuration={track?.duration || (active.duration as number | undefined)} activeUrl={active.url} />
 
         <View style={styles.controls}>
           <Pressable hitSlop={10} onPress={() => controller.toggleShuffle()} accessibilityLabel="Shuffle">

@@ -8,17 +8,17 @@
  */
 export type RandomInt = (n: number) => number;
 
-const isReactNative = typeof navigator !== 'undefined' && (navigator as any).product === 'ReactNative';
-
 // On the phone: bytes straight from the OS secure random generator (SecureRandom / SecRandomCopyBytes)
 // via expo-crypto. Elsewhere (unit tests): WebCrypto.
 let nativeBytes: ((n: number) => Uint8Array) | null = null;
-if (isReactNative) {
-  try {
-    nativeBytes = require('expo-crypto').getRandomBytes;
-  } catch {
-    nativeBytes = null;
+try {
+  const ec = require('expo-crypto');
+  if (typeof ec?.getRandomBytes === 'function') {
+    const probe = ec.getRandomBytes(4);
+    if (probe && probe.length === 4) nativeBytes = ec.getRandomBytes;
   }
+} catch {
+  nativeBytes = null;
 }
 
 let pool: Uint8Array = new Uint8Array(0);

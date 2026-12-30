@@ -96,14 +96,14 @@ export function resetYouTube() {
   playerYt = null;
 }
 
-export async function searchYouTube(query: string): Promise<SearchResult[]> {
+export async function searchYouTube(query: string, limit = 20): Promise<SearchResult[]> {
   const t0 = Date.now();
   const y = await searchClient();
   console.log('[ruvo] yt session ready in', Date.now() - t0, 'ms');
   const res: any = await withTimeout(y.search(query, { type: 'video' }), 30000, 'YouTube search');
   console.log('[ruvo] yt search done in', Date.now() - t0, 'ms');
   const vids: any[] = (res.videos ?? res.results ?? []).filter((v: any) => v?.type === 'Video' && v.id);
-  return vids.slice(0, 20).map((v) => ({
+  return vids.slice(0, limit).map((v) => ({
     id: v.id,
     title: v.title?.toString?.() ?? String(v.title ?? ''),
     channel: v.author?.name ?? '',
@@ -111,6 +111,25 @@ export async function searchYouTube(query: string): Promise<SearchResult[]> {
     durationText: v.duration?.text ?? '',
     thumbnail: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
   }));
+}
+
+/** Fetch a broad catalog of songs for an artist by combining topic/audio/songs queries and deduplicating. */
+export async function searchArtistCatalog(artistName: string): Promise<SearchResult[]> {
+  const clean = artistName.trim();
+  if (!clean) return [];
+  const [a, b] = await Promise.all([
+    searchYouTube(`${clean} songs official audio`, 25).catch(() => [] as SearchResult[]),
+    searchYouTube(`${clean} topic`, 25).catch(() => [] as SearchResult[]),
+  ]);
+  const seen = new Set<string>();
+  const merged: SearchResult[] = [];
+  for (const item of [...a, ...b]) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
 }
 
 export async function getPlaylistVideos(playlistId: string): Promise<{ title: string; videos: SearchResult[] }> {

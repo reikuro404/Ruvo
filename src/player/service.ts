@@ -74,8 +74,8 @@ export async function PlaybackService() {
       usePlayerUi.setState({ sleepEndOfTrack: false, sleepAt: null });
       await TrackPlayer.pause();
     }
-    await controller.onActiveTrackChanged(e.index);
     const id = (e.track as any)?.trackId as string | undefined;
+    await controller.onActiveTrackChanged(e.index, id);
     if (id) {
       lib().markPlayed(id);
       // fill in album art for the lock screen / notification

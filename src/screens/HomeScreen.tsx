@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, View, Text, Pressable, StyleSheet, FlatList, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLibrary, mostPlayed } from '../store/library';
@@ -32,15 +32,15 @@ export default function HomeScreen() {
   const byId = useLibrary((s) => s.byId);
   const recentIds = useLibrary((s) => s.recent);
   const favs = useLibrary((s) => s.favorites);
-  useLibrary((s) => s.playCounts);
+  const playCounts = useLibrary((s) => s.playCounts);
   const scanning = useLibrary((s) => s.scanning);
   const round = usePlayerUi((s) => s.round);
   const shuffleOn = usePlayerUi((s) => s.shuffle);
 
-  const recent = recentIds.map((r) => byId[r.id]).filter(Boolean).slice(0, 20);
-  const top = mostPlayed(20);
-  const favTracks = favs.map((id) => byId[id]).filter(Boolean);
-  const added = songs.slice().sort((a, b) => b.dateAdded - a.dateAdded).slice(0, 20);
+  const recent = useMemo(() => recentIds.map((r) => byId[r.id]).filter(Boolean).slice(0, 20), [recentIds, byId]);
+  const top = useMemo(() => mostPlayed(20), [playCounts, byId]);
+  const favTracks = useMemo(() => favs.map((id) => byId[id]).filter(Boolean), [favs, byId]);
+  const added = useMemo(() => songs.slice().sort((a, b) => b.dateAdded - a.dateAdded).slice(0, 20), [songs]);
 
   const shuffleAll = () => controller.playList(songs.map((s) => s.id), undefined, { label: 'All songs', shuffle: true, isAll: true });
 
