@@ -30,6 +30,8 @@ jobs:
 
       - name: Install CocoaPods
         working-directory: ios
+        env:
+          RCT_NEW_ARCH_ENABLED: "1"
         run: |
           pod install
           chmod -R u+w Pods/fmt/include/fmt
