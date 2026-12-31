@@ -32,13 +32,22 @@ jobs:
         working-directory: ios
         run: |
           pod install
-          python3 -c "
+          chmod -R u+w Pods/fmt/include/fmt
+          python3 - <<'PY'
           import glob
           for p in glob.glob('Pods/fmt/include/fmt/*.h'):
-              s = open(p).read()
-              s2 = s.replace('#  define FMT_USE_CONSTEXPR 1', '#  define FMT_USE_CONSTEXPR 0').replace('#define FMT_USE_CONSTEXPR 1', '#define FMT_USE_CONSTEXPR 0').replace('#  define FMT_USE_CONSTEVAL 1', '#  define FMT_USE_CONSTEVAL 0').replace('#define FMT_USE_CONSTEVAL 1', '#define FMT_USE_CONSTEVAL 0')
-              if s2 != s: open(p, 'w').write(s2)
-          "
+              with open(p, 'r', encoding='utf-8') as f:
+                  s = f.read()
+              s2 = (
+                  s.replace('#  define FMT_USE_CONSTEXPR 1', '#  define FMT_USE_CONSTEXPR 0')
+                   .replace('#define FMT_USE_CONSTEXPR 1', '#define FMT_USE_CONSTEXPR 0')
+                   .replace('#  define FMT_USE_CONSTEVAL 1', '#  define FMT_USE_CONSTEVAL 0')
+                   .replace('#define FMT_USE_CONSTEVAL 1', '#define FMT_USE_CONSTEVAL 0')
+              )
+              if s2 != s:
+                  with open(p, 'w', encoding='utf-8') as f:
+                      f.write(s2)
+          PY
 
       - name: Archive unsigned iOS app
         working-directory: ios
