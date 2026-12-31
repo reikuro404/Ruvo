@@ -51,6 +51,15 @@ jobs:
         working-directory: ios
         run: |
           xcodebuild \
+            -project Pods/Pods.xcodeproj \
+            -target ReactCodegen \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            GCC_PREPROCESSOR_DEFINITIONS='$(inherited) FMT_USE_CONSTEVAL=0'
+          xcodebuild \
             -workspace Ruvo.xcworkspace \
             -scheme Ruvo \
             -configuration Release \
