@@ -11,7 +11,11 @@ Its headline feature is **true shuffle**: every song plays exactly once, in a cr
 
 ## Download & Install
 - **Android (APK):** Download the latest `.apk` from [GitHub Releases](https://github.com/reikuro404/Ruvo/releases/latest), open it on your Android phone, and allow "Install unknown apps" if prompted.
-- **iPhone (iOS):** Apple requires apps to be signed with an Apple ID—see [Build — iPhone](#build--iphone) below to sideload with AltStore, Sideloadly, or Xcode.
+- **iPhone (iOS — Windows or Mac):**
+  1. Download **`Ruvo-v*-unsigned.ipa`** from [GitHub Releases](https://github.com/reikuro404/Ruvo/releases/latest) onto your Windows laptop (or Mac).
+  2. Install **[Sideloadly](https://sideloadly.io/)** (or AltStore) and connect your iPhone with a USB cable.
+  3. Drag the `.ipa` into Sideloadly, enter your Apple ID, and click **Start**.
+  4. On your iPhone: **Settings → General → VPN & Device Management → Trust** your Apple ID. *(Free Apple IDs require re-signing every 7 days.)*
 
 ## Features
 - Player: play/pause, next/previous, seek, repeat all / one / off, background playback, lock-screen + notification controls, headphone & Bluetooth buttons (react-native-track-player).

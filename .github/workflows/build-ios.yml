@@ -1,0 +1,75 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prebuild iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Archive unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -workspace Ruvo.xcworkspace \
+            -scheme Ruvo \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$PWD/build/Ruvo.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist ios/build/Payload
+          cp -R ios/build/Ruvo.xcarchive/Products/Applications/Ruvo.app ios/build/Payload/
+          VERSION=$(node -p "require('./app.json').expo.version")
+          (cd ios/build && zip -qr "../../dist/Ruvo-v${VERSION}-unsigned.ipa" Payload)
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ruvo-iOS-IPA
+          path: dist/*.ipa
+          retention-days: 14
+
+      - name: Attach IPA to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.ipa --clobber
+          else
+            gh release create "$TAG" dist/*.ipa \
+              --title "Ruvo ${TAG}" \
+              --notes "Download Ruvo APK (Android) or unsigned IPA (iPhone sideload via Sideloadly/AltStore)."
+          fi
