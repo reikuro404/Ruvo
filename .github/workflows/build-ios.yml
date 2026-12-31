@@ -59,6 +59,23 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             GCC_PREPROCESSOR_DEFINITIONS='$(inherited) FMT_USE_CONSTEVAL=0'
+          find build/generated -maxdepth 5 || true
+          python3 - <<'PY'
+          import glob
+          for p in glob.glob('Pods/Target Support Files/*/*.release.xcconfig'):
+              with open(p, 'r', encoding='utf-8') as f:
+                  lines = f.readlines()
+              changed = False
+              out = []
+              for line in lines:
+                  if line.startswith('HEADER_SEARCH_PATHS =') and 'build/generated/ios' not in line:
+                      line = line.rstrip('\n') + ' "${PODS_ROOT}/../build/generated/ios"\n'
+                      changed = True
+                  out.append(line)
+              if changed:
+                  with open(p, 'w', encoding='utf-8') as f:
+                      f.writelines(out)
+          PY
           xcodebuild \
             -workspace Ruvo.xcworkspace \
             -scheme Ruvo \
