@@ -44,7 +44,9 @@ jobs:
             archive \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            GCC_PREPROCESSOR_DEFINITIONS='$(inherited) FMT_USE_CONSTEVAL=0' \
+            OTHER_CPLUSPLUSFLAGS='$(inherited) -DFMT_USE_CONSTEVAL=0'
 
       - name: Package unsigned IPA
         run: |
